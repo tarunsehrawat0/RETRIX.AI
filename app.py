@@ -1,0 +1,438 @@
+"""RETRIX-AI document intelligence dashboard."""
+
+from datetime import datetime
+from pathlib import Path
+from time import perf_counter
+
+import streamlit as st
+from openai import AuthenticationError, OpenAIError
+
+from frontend.styles import load_css
+
+
+ROOT_DIR = Path(__file__).resolve().parent
+UPLOAD_DIR = ROOT_DIR / "data" / "uploads"
+SUPPORTED_TYPES = ["pdf", "docx", "txt", "csv"]
+PAGES = ["Dashboard", "Benchmark", "Cost analytics", "Documents"]
+
+st.set_page_config(
+    page_title="RETRIX AI",
+    page_icon="R",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+if "dark_mode" not in st.session_state:
+    st.session_state.dark_mode = False
+if "page" not in st.session_state:
+    st.session_state.page = "Dashboard"
+if "show_uploader" not in st.session_state:
+    st.session_state.show_uploader = False
+if "rag_mode" not in st.session_state:
+    st.session_state.rag_mode = "Auto RAG"
+if "total_tokens" not in st.session_state:
+    st.session_state.total_tokens = 0
+if "last_usage" not in st.session_state:
+    st.session_state.last_usage = None
+
+st.markdown(
+    load_css(dark_mode=st.session_state.dark_mode),
+    unsafe_allow_html=True,
+)
+
+
+@st.cache_resource(show_spinner="Loading the document embedding model...")
+def get_embedding_model():
+    """Load one reusable embedding model for document queries."""
+    from backend.embeddings import EmbeddingModel
+
+    return EmbeddingModel()
+
+
+def get_uploaded_documents():
+    """Return uploaded files with their current disk metadata."""
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    return sorted(
+        (
+            path
+            for path in UPLOAD_DIR.iterdir()
+            if path.is_file()
+            and path.suffix.lower().lstrip(".") in SUPPORTED_TYPES
+        ),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+
+
+def sync_page_from_navigation():
+    """Keep the rendered page in sync with the navigation radio."""
+    st.session_state.page = st.session_state.navigation
+
+
+def render_header():
+    """Render the centered brand with menu and theme controls."""
+    menu_col, brand_col, theme_col = st.columns([1, 5, 1])
+    with menu_col:
+        with st.popover("☰", help="Open dashboard navigation"):
+            st.radio(
+                "Navigate",
+                PAGES,
+                label_visibility="collapsed",
+                key="navigation",
+                on_change=sync_page_from_navigation,
+            )
+    with brand_col:
+        st.markdown(
+            '<div class="top-brand">RETRIX<span>.AI</span></div>',
+            unsafe_allow_html=True,
+        )
+    with theme_col:
+        st.toggle("Dark mode", key="dark_mode")
+
+
+def render_feature_card(icon, title, description, button_label, key):
+    """Render one feature card and return whether it was selected."""
+    with st.container(border=True):
+        st.markdown(
+            f'<div class="feature-icon">{icon}</div>'
+            f'<div class="feature-title">{title}</div>'
+            f'<div class="feature-description">{description}</div>',
+            unsafe_allow_html=True,
+        )
+        return st.button(
+            button_label,
+            key=key,
+            use_container_width=True,
+        )
+
+
+def save_uploaded_files(uploaded_files):
+    """Persist selected supported files in the local upload directory."""
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    saved_names = []
+    for uploaded_file in uploaded_files:
+        safe_name = Path(uploaded_file.name).name
+        (UPLOAD_DIR / safe_name).write_bytes(uploaded_file.getvalue())
+        saved_names.append(safe_name)
+    if saved_names:
+        st.session_state["selected_document_names"] = saved_names
+
+
+def render_upload_panel():
+    st.markdown("#### Upload documents")
+    st.caption("Supported formats: PDF, DOCX, TXT, and CSV.")
+    uploaded_files = st.file_uploader(
+        "Choose documents",
+        type=SUPPORTED_TYPES,
+        accept_multiple_files=True,
+        label_visibility="collapsed",
+        key="document_uploader",
+    )
+    if uploaded_files and st.button("Add documents", type="primary"):
+        save_uploaded_files(uploaded_files)
+        st.success(f"Added {len(uploaded_files)} document(s).")
+        st.rerun()
+
+
+@st.cache_resource(
+    max_entries=4,
+    show_spinner="Preparing documents for search...",
+)
+def _build_retriever_cached(document_signature):
+    """Load and index one document snapshot for repeated queries."""
+    from backend.bm25_search import BM25Retriever
+    from backend.chunking import simple_chunking
+    from backend.document_loader import load_document
+    from backend.text_cleaner import clean_documents
+    from backend.vector_store import FAISSVectorStore
+
+    loaded_documents = []
+    for path_text, _, _ in document_signature:
+        path = Path(path_text)
+        loaded_documents.extend(load_document(path))
+
+    cleaned_documents = clean_documents(loaded_documents)
+    chunks = simple_chunking(cleaned_documents)
+    if not chunks:
+        raise ValueError(
+            "No readable text was found in the uploaded documents."
+        )
+
+    embedding_model = get_embedding_model()
+    vectors = embedding_model.embed_documents(chunks)
+    vector_store = FAISSVectorStore(embedding_model.dimension)
+    vector_store.add_documents(chunks, vectors)
+    bm25_retriever = BM25Retriever(chunks)
+    return embedding_model, vector_store, bm25_retriever
+
+
+def build_retriever(documents):
+    """Reuse the index until an uploaded file changes."""
+    document_signature = tuple(
+        (
+            str(path.resolve()),
+            path.stat().st_size,
+            path.stat().st_mtime_ns,
+        )
+        for path in documents
+    )
+    return _build_retriever_cached(document_signature)
+
+
+def answer_document_question(question, documents):
+    """Retrieve supporting text and generate an answer from the documents."""
+    from backend.hybrid_search import HybridRetriever
+    from generation.openai_client import OpenAIAnswerGenerator
+
+    embedding_model, vector_store, bm25_retriever = build_retriever(documents)
+    query_embedding = embedding_model.embed_query(question)
+
+    if st.session_state.rag_mode == "Keyword search":
+        results = bm25_retriever.search(question, top_k=5)
+    elif st.session_state.rag_mode == "Semantic search":
+        results = vector_store.search(query_embedding, top_k=5)
+    else:
+        retriever = HybridRetriever(vector_store, bm25_retriever)
+        results = retriever.search(question, query_embedding, top_k=5)
+
+    generator = OpenAIAnswerGenerator()
+    response = generator.generate_answer(question, results)
+    return response, results
+
+
+def render_document_table(documents):
+    if not documents:
+        st.info("No documents uploaded yet.")
+        return
+
+    rows = []
+    for path in documents:
+        stat = path.stat()
+        rows.append(
+            {
+                "Document": path.name,
+                "Type": path.suffix.lstrip(".").upper() or "FILE",
+                "Size": f"{stat.st_size / 1024:.1f} KB",
+                "Added": datetime.fromtimestamp(stat.st_mtime).strftime(
+                    "%b %d, %Y"
+                ),
+            }
+        )
+    st.dataframe(rows, hide_index=True, use_container_width=True)
+
+
+def render_dashboard(documents):
+    st.markdown(
+        '<div class="section-kicker">01 / WORKSPACE</div>'
+        '<div class="section-heading">Dashboard</div>',
+        unsafe_allow_html=True,
+    )
+    left, right = st.columns(2, gap="medium")
+    with left:
+        upload_clicked = render_feature_card(
+            "＋",
+            "Upload documents",
+            "PDF, DOCX, TXT, CSV",
+            "Add documents",
+            "upload_card",
+        )
+        if upload_clicked:
+            st.session_state.show_uploader = not st.session_state.show_uploader
+    with right:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="feature-icon">⌘</div>'
+                '<div class="feature-title">Auto RAG</div>'
+                '<div class="feature-description">Choose a search pipeline</div>',
+                unsafe_allow_html=True,
+            )
+            st.selectbox(
+                "Retrieval strategy",
+                ["Auto RAG", "Semantic search", "Keyword search"],
+                key="rag_mode",
+                label_visibility="collapsed",
+            )
+    left, right = st.columns(2, gap="medium")
+    with left:
+        benchmark_clicked = render_feature_card(
+            "↗",
+            "Benchmark",
+            "Compare retrieval approaches",
+            "Open benchmark",
+            "benchmark_card",
+        )
+        if benchmark_clicked:
+            st.session_state.page = "Benchmark"
+            st.rerun()
+    with right:
+        analytics_clicked = render_feature_card(
+            "◉",
+            "Cost analytics",
+            "Tokens and estimated cost",
+            "View analytics",
+            "analytics_card",
+        )
+        if analytics_clicked:
+            st.session_state.page = "Cost analytics"
+            st.rerun()
+
+    if st.session_state.show_uploader:
+        with st.container(border=True):
+            render_upload_panel()
+
+    st.markdown(
+        '<div class="section-kicker ask-kicker">02 / DOCUMENT CHAT</div>'
+        '<div class="section-heading ask-heading">Ask your documents</div>',
+        unsafe_allow_html=True,
+    )
+    document_names = [path.name for path in documents]
+    selected_names = st.multiselect(
+        "Search in documents",
+        options=document_names,
+        default=document_names[:1],
+        key="selected_document_names",
+        help="Only the selected files are used to answer this question.",
+        placeholder="Choose one or more uploaded documents",
+    )
+    selected_documents = [
+        path for path in documents if path.name in selected_names
+    ]
+    with st.form("document_question_form"):
+        question = st.text_input(
+            "Question from documents",
+            placeholder="Ask a question about your uploaded documents...",
+            label_visibility="collapsed",
+        )
+        submitted = st.form_submit_button(
+            "Ask RETRIX",
+            type="primary",
+            use_container_width=True,
+        )
+
+    if submitted:
+        st.session_state.pop("last_answer", None)
+        if not question.strip():
+            st.warning("Enter a question to continue.")
+        elif not selected_documents:
+            st.warning("Select at least one document before asking a question.")
+        else:
+            try:
+                with st.spinner("Searching your documents..."):
+                    response, _ = answer_document_question(
+                        question.strip(),
+                        selected_documents,
+                    )
+                st.session_state.last_answer = response["answer"]
+                usage = response.get("usage")
+                st.session_state.last_usage = usage
+                if usage:
+                    st.session_state.total_tokens += usage["total_tokens"]
+            except AuthenticationError:
+                st.error(
+                    "OpenAI rejected the configured API key. Replace "
+                    "OPENAI_API_KEY in the project .env with a valid key, "
+                    "then restart the dashboard."
+                )
+            except (ValueError, FileNotFoundError, OpenAIError) as error:
+                st.error(f"Could not answer the question: {error}")
+
+    if "last_answer" in st.session_state:
+        with st.container(border=True):
+            st.markdown("**Answer**")
+            st.write(st.session_state.last_answer)
+
+
+def render_benchmark():
+    st.markdown("## Benchmark")
+    st.caption(
+        "Compare retrieval speed for the same question. Relevance scoring "
+        "requires a labeled evaluation dataset."
+    )
+    question = st.text_input(
+        "Benchmark question",
+        placeholder="Enter a question to compare retrieval methods",
+    )
+    if st.button("Run comparison", type="primary"):
+        documents = get_uploaded_documents()
+        if not documents:
+            st.warning("Upload documents before running a benchmark.")
+        elif not question.strip():
+            st.warning("Enter a benchmark question.")
+        else:
+            from backend.hybrid_search import HybridRetriever
+
+            try:
+                with st.spinner("Comparing retrieval methods..."):
+                    model, vector_store, bm25 = build_retriever(documents)
+                    query_vector = model.embed_query(question.strip())
+                    measurements = []
+                    for name, search in [
+                        ("Semantic search", lambda: vector_store.search(query_vector)),
+                        ("Keyword search", lambda: bm25.search(question.strip())),
+                        (
+                            "Hybrid search",
+                            lambda: HybridRetriever(
+                                vector_store, bm25
+                            ).search(question.strip(), query_vector),
+                        ),
+                    ]:
+                        started = perf_counter()
+                        results = search()
+                        elapsed_ms = (perf_counter() - started) * 1000
+                        measurements.append(
+                            {
+                                "Pipeline": name,
+                                "Results": len(results),
+                                "Search time": f"{elapsed_ms:.2f} ms",
+                            }
+                        )
+                st.dataframe(
+                    measurements,
+                    hide_index=True,
+                    use_container_width=True,
+                )
+                st.caption(
+                    "This measures retrieval latency only; it does not imply "
+                    "which results are most relevant."
+                )
+            except (ValueError, FileNotFoundError) as error:
+                st.error(str(error))
+
+
+def render_cost_analytics():
+    st.markdown("## Cost analytics")
+    st.caption("Usage is collected from completed RETRIX answers in this session.")
+    col1, col2 = st.columns(2)
+    col1.metric("Tokens used this session", st.session_state.total_tokens)
+    usage = st.session_state.last_usage
+    col2.metric(
+        "Last answer tokens",
+        usage["total_tokens"] if usage else "—",
+    )
+    st.info(
+        "Estimated cost is not shown because pricing varies by model and is not "
+        "configured in this workspace."
+    )
+
+
+def main():
+    documents = get_uploaded_documents()
+    st.session_state["navigation"] = st.session_state.page
+    render_header()
+
+    page = st.session_state.page
+    if page == "Dashboard":
+        render_dashboard(documents)
+    elif page == "Documents":
+        st.markdown("## Documents")
+        st.caption("Your files are stored in the local workspace.")
+        render_upload_panel()
+        render_document_table(documents)
+    elif page == "Benchmark":
+        render_benchmark()
+    else:
+        render_cost_analytics()
+
+
+if __name__ == "__main__":
+    main()

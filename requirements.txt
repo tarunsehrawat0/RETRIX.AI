@@ -1,0 +1,14 @@
+streamlit
+openai
+python-dotenv
+pymupdf
+python-docx
+pandas
+numpy
+sentence-transformers
+faiss-cpu
+rank-bm25
+scikit-learn
+plotly
+tiktoken
+ragas
