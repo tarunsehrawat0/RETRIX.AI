@@ -216,6 +216,78 @@ def answer_document_question(question, documents):
     return response, results
 
 
+def render_document_chat(documents, show_document_selector=True):
+    """Ask a question using the selected uploaded documents."""
+    st.markdown(
+        '<div id="ask-documents" class="section-kicker ask-kicker">'
+        '02 / DOCUMENT CHAT</div>'
+        '<div class="section-heading ask-heading">Ask your documents</div>',
+        unsafe_allow_html=True,
+    )
+    document_names = [path.name for path in documents]
+    if show_document_selector:
+        selected_names = st.multiselect(
+            "Search in documents",
+            options=document_names,
+            default=document_names[:1],
+            key="selected_document_names",
+            help="Only the selected files are used to answer this question.",
+            placeholder="Choose one or more uploaded documents",
+        )
+    else:
+        selected_names = st.session_state.get("selected_document_names", [])
+        selected_names = [
+            name for name in selected_names if name in document_names
+        ]
+
+    selected_documents = [
+        path for path in documents if path.name in selected_names
+    ]
+    with st.form("document_question_form"):
+        question = st.text_input(
+            "Question from documents",
+            placeholder="Ask a question about your uploaded documents...",
+            label_visibility="collapsed",
+        )
+        submitted = st.form_submit_button(
+            "Ask RETRIX",
+            type="primary",
+            use_container_width=True,
+        )
+
+    if submitted:
+        st.session_state.pop("last_answer", None)
+        if not question.strip():
+            st.warning("Enter a question to continue.")
+        elif not selected_documents:
+            st.warning("Select at least one document before asking a question.")
+        else:
+            try:
+                with st.spinner("Searching your documents..."):
+                    response, _ = answer_document_question(
+                        question.strip(),
+                        selected_documents,
+                    )
+                st.session_state.last_answer = response["answer"]
+                usage = response.get("usage")
+                st.session_state.last_usage = usage
+                if usage:
+                    st.session_state.total_tokens += usage["total_tokens"]
+            except AuthenticationError:
+                st.error(
+                    "OpenAI rejected the configured API key. Replace "
+                    "OPENAI_API_KEY in the project .env with a valid key, "
+                    "then restart the dashboard."
+                )
+            except (ValueError, FileNotFoundError, OpenAIError) as error:
+                st.error(f"Could not answer the question: {error}")
+
+    if "last_answer" in st.session_state:
+        with st.container(border=True):
+            st.markdown("**Answer**")
+            st.write(st.session_state.last_answer)
+
+
 def render_document_table(documents):
     if not documents:
         st.info("No documents uploaded yet.")
@@ -362,67 +434,7 @@ def render_dashboard(documents):
         with st.container(border=True):
             render_upload_panel()
 
-    st.markdown(
-        '<div id="ask-documents" class="section-kicker ask-kicker">'
-        '02 / DOCUMENT CHAT</div>'
-        '<div class="section-heading ask-heading">Ask your documents</div>',
-        unsafe_allow_html=True,
-    )
-    document_names = [path.name for path in documents]
-    selected_names = st.multiselect(
-        "Search in documents",
-        options=document_names,
-        default=document_names[:1],
-        key="selected_document_names",
-        help="Only the selected files are used to answer this question.",
-        placeholder="Choose one or more uploaded documents",
-    )
-    selected_documents = [
-        path for path in documents if path.name in selected_names
-    ]
-    with st.form("document_question_form"):
-        question = st.text_input(
-            "Question from documents",
-            placeholder="Ask a question about your uploaded documents...",
-            label_visibility="collapsed",
-        )
-        submitted = st.form_submit_button(
-            "Ask RETRIX",
-            type="primary",
-            use_container_width=True,
-        )
-
-    if submitted:
-        st.session_state.pop("last_answer", None)
-        if not question.strip():
-            st.warning("Enter a question to continue.")
-        elif not selected_documents:
-            st.warning("Select at least one document before asking a question.")
-        else:
-            try:
-                with st.spinner("Searching your documents..."):
-                    response, _ = answer_document_question(
-                        question.strip(),
-                        selected_documents,
-                    )
-                st.session_state.last_answer = response["answer"]
-                usage = response.get("usage")
-                st.session_state.last_usage = usage
-                if usage:
-                    st.session_state.total_tokens += usage["total_tokens"]
-            except AuthenticationError:
-                st.error(
-                    "OpenAI rejected the configured API key. Replace "
-                    "OPENAI_API_KEY in the project .env with a valid key, "
-                    "then restart the dashboard."
-                )
-            except (ValueError, FileNotFoundError, OpenAIError) as error:
-                st.error(f"Could not answer the question: {error}")
-
-    if "last_answer" in st.session_state:
-        with st.container(border=True):
-            st.markdown("**Answer**")
-            st.write(st.session_state.last_answer)
+    render_document_chat(documents)
 
 
 def render_benchmark():
@@ -532,6 +544,7 @@ def main():
         selected_names = st.multiselect(
             "Documents available to RETRIX",
             options=[path.name for path in documents],
+            default=[documents[0].name] if documents else [],
             key="selected_document_names",
             placeholder="Select one or more uploaded documents",
             help="Selected documents are used by Ask Your Documents.",
@@ -541,6 +554,7 @@ def main():
         elif documents:
             st.info("Select at least one document to use it for questions.")
         render_document_table(documents)
+        render_document_chat(documents, show_document_selector=False)
     elif page == "Benchmark":
         render_benchmark()
     else:
