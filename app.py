@@ -682,9 +682,6 @@ def render_ask_documents_page(documents):
 
 
 def render_benchmark():
-    if st.button("← Dashboard", key="benchmark_dashboard"):
-        navigate_to_page("Dashboard")
-        st.rerun()
     st.markdown("## Benchmark")
     st.caption(
         "Compare retrieval pipelines and the answers their results produce."
@@ -872,14 +869,11 @@ def render_benchmark():
                 st.error(str(error))
     if st.button("Ask with Auto RAG", key="benchmark_use_hybrid"):
         st.session_state.rag_mode = "Auto RAG"
-        navigate_to_page("Dashboard")
+        navigate_to_page("Auto RAG")
         st.rerun()
 
 
 def render_cost_analytics():
-    if st.button("← Dashboard", key="analytics_dashboard"):
-        navigate_to_page("Dashboard")
-        st.rerun()
     st.markdown("## Cost analytics")
     st.caption(
         "Usage is collected from completed RETRIX answers in this session."
