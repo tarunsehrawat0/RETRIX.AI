@@ -42,13 +42,16 @@ def simple_chunking(documents, chunk_size=500, overlap=100):
             if not chunk_words:
                 continue
 
-            chunks.append({
+            chunk = {
                 "text": " ".join(chunk_words),
                 "source": document.get("source", "unknown"),
                 "page": document.get("page"),
                 "chunk_id": len(chunks),
                 "chunking_method": "simple"
-            })
+            }
+            if document.get("document_summary"):
+                chunk["document_summary"] = document["document_summary"]
+            chunks.append(chunk)
 
     return chunks
 

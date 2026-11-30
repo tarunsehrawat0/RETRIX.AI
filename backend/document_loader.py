@@ -112,6 +112,7 @@ def load_csv(file_path):
         raise FileNotFoundError(file_path)
 
     rows = []
+    row_count = 0
 
     with open(
         file_path,
@@ -122,13 +123,34 @@ def load_csv(file_path):
     ) as file:
 
         reader = csv.reader(file)
+        headers = next(reader, [])
+        headers = [header.strip() for header in headers]
 
         for row in reader:
+            if not any(cell.strip() for cell in row):
+                continue
+            row_count += 1
+            labeled_values = []
+            for index, value in enumerate(row):
+                if not value.strip():
+                    continue
+                column_name = (
+                    headers[index]
+                    if index < len(headers) and headers[index]
+                    else f"Column {index + 1}"
+                )
+                labeled_values.append(f"{column_name}: {value.strip()}")
+            rows.append(" | ".join(labeled_values))
 
-            if any(cell.strip() for cell in row):
-                rows.append(" | ".join(row))
+    if not headers or not rows:
+        return []
 
-    text = "\n".join(rows)
+    document_summary = (
+        f"CSV dataset {file_path.name} contains {row_count:,} non-empty data "
+        f"rows and {len(headers)} columns. Column names: "
+        f"{', '.join(headers)}."
+    )
+    text = f"Dataset overview: {document_summary}\n\n" + "\n".join(rows)
 
     if not text.strip():
         return []
@@ -136,7 +158,8 @@ def load_csv(file_path):
     return [{
         "text": text,
         "source": file_path.name,
-        "page": None
+        "page": None,
+        "document_summary": document_summary,
     }]
 
 

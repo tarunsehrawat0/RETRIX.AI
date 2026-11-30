@@ -54,6 +54,18 @@ class OpenAIAnswerGenerator:
             return ""
 
         context_parts = []
+        summaries = {}
+
+        for chunk in retrieved_chunks:
+            summary = chunk.get("document_summary")
+            source = chunk.get("source", "document")
+            if summary:
+                summaries[source] = summary
+
+        for source, summary in summaries.items():
+            context_parts.append(
+                f"[Document overview: {source}]\n{summary}"
+            )
 
         for index, chunk in enumerate(retrieved_chunks, start=1):
 

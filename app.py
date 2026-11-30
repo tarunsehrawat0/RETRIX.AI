@@ -127,6 +127,96 @@ def save_uploaded_files(uploaded_files):
         saved_names.append(safe_name)
     if saved_names:
         st.session_state["selected_document_names"] = saved_names
+        st.session_state["benchmark_document_names"] = saved_names
+
+
+def delete_uploaded_files(file_names):
+    """Delete selected files only from the application's upload directory."""
+    upload_root = UPLOAD_DIR.resolve()
+    deleted_names = []
+    for file_name in file_names:
+        file_path = (UPLOAD_DIR / Path(file_name).name).resolve()
+        if file_path.parent != upload_root:
+            raise ValueError("Selected file is outside the upload directory.")
+        if file_path.exists():
+            file_path.unlink()
+            deleted_names.append(file_path.name)
+
+    for state_key in (
+        "selected_document_names",
+        "benchmark_document_names",
+    ):
+        if state_key in st.session_state:
+            remaining = [
+                name
+                for name in st.session_state[state_key]
+                if name not in deleted_names
+            ]
+            st.session_state[state_key] = remaining
+    return deleted_names
+
+
+def delete_selected_documents(selection_key, confirmation_key):
+    """Delete confirmed benchmark selections before the next app rerun."""
+    selected_names = st.session_state.get(selection_key, [])
+    if not st.session_state.get(confirmation_key, False):
+        st.session_state["document_delete_error"] = (
+            "Confirm deletion before removing selected documents."
+        )
+        return
+    try:
+        deleted_names = delete_uploaded_files(selected_names)
+    except (OSError, ValueError) as error:
+        st.session_state["document_delete_error"] = str(error)
+        return
+
+    st.session_state[selection_key] = []
+    st.session_state[confirmation_key] = False
+    st.session_state["document_delete_notice"] = deleted_names
+
+
+def render_document_delete_panel(documents, key_prefix):
+    """Render a confirmed delete control scoped to uploaded documents."""
+    with st.expander("Manage uploaded documents"):
+        if not documents:
+            st.info("There are no uploaded documents to delete.")
+            return
+
+        selection_key = f"{key_prefix}_delete_names"
+        confirmation_key = f"{key_prefix}_confirm_delete"
+        st.multiselect(
+            "Select documents to delete",
+            options=[path.name for path in documents],
+            key=selection_key,
+            placeholder="Choose files to remove",
+        )
+        st.checkbox(
+            "I understand this permanently deletes the selected files.",
+            key=confirmation_key,
+        )
+        delete_names = st.session_state.get(selection_key, [])
+        st.button(
+            "Delete selected documents",
+            key=f"{key_prefix}_delete_documents",
+            disabled=(
+                not delete_names
+                or not st.session_state.get(confirmation_key, False)
+            ),
+            on_click=delete_selected_documents,
+            args=(selection_key, confirmation_key),
+        )
+
+
+def render_document_delete_messages():
+    """Show and clear delete operation outcomes."""
+    if "document_delete_error" in st.session_state:
+        st.error(st.session_state.pop("document_delete_error"))
+    if "document_delete_notice" in st.session_state:
+        deleted_names = st.session_state.pop("document_delete_notice")
+        if deleted_names:
+            st.success(f"Deleted {len(deleted_names)} document(s).")
+        else:
+            st.info("No selected documents were deleted.")
 
 
 def render_upload_panel():
@@ -443,27 +533,53 @@ def render_benchmark():
         st.rerun()
     st.markdown("## Benchmark")
     st.caption(
-        "Compare retrieval speed for the same question. Relevance scoring "
-        "requires a labeled evaluation dataset."
+        "Compare retrieval pipelines and the answers their results produce."
     )
+    with st.container(border=True):
+        render_upload_panel()
+
+    documents = get_uploaded_documents()
+    render_document_delete_messages()
+    render_document_delete_panel(documents, "benchmark")
+
+    documents = get_uploaded_documents()
+    selected_names = st.multiselect(
+        "Benchmark documents",
+        options=[path.name for path in documents],
+        default=[documents[0].name] if documents else [],
+        key="benchmark_document_names",
+        placeholder="Upload or select documents to benchmark",
+        help="Only selected documents are included in this comparison.",
+    )
+    selected_documents = [
+        path for path in documents if path.name in selected_names
+    ]
+
     question = st.text_input(
         "Benchmark question",
         placeholder="Enter a question to compare retrieval methods",
+        disabled=not selected_documents,
+        key="benchmark_question",
     )
-    if st.button("Run comparison", type="primary"):
-        documents = get_uploaded_documents()
-        if not documents:
-            st.warning("Upload documents before running a benchmark.")
-        elif not question.strip():
+    if st.button(
+        "Run comparison",
+        type="primary",
+        disabled=not selected_documents,
+        key="run_benchmark",
+    ):
+        if not question.strip():
             st.warning("Enter a benchmark question.")
         else:
             from backend.hybrid_search import HybridRetriever
 
             try:
                 with st.spinner("Comparing retrieval methods..."):
-                    model, vector_store, bm25 = build_retriever(documents)
+                    model, vector_store, bm25 = build_retriever(
+                        selected_documents
+                    )
                     query_vector = model.embed_query(question.strip())
                     measurements = []
+                    retrieval_results = {}
                     for name, search in [
                         ("Semantic search", lambda: vector_store.search(query_vector)),
                         ("Keyword search", lambda: bm25.search(question.strip())),
@@ -477,11 +593,22 @@ def render_benchmark():
                         started = perf_counter()
                         results = search()
                         elapsed_ms = (perf_counter() - started) * 1000
+                        retrieval_results[name] = results
+                        if results:
+                            result_vectors = model.embed_documents(results)
+                            similarity = float(
+                                (result_vectors @ query_vector).mean()
+                            )
+                        else:
+                            similarity = 0.0
                         measurements.append(
                             {
                                 "Pipeline": name,
                                 "Results": len(results),
                                 "Search time": f"{elapsed_ms:.2f} ms",
+                                "Mean cosine similarity": round(
+                                    similarity, 4
+                                ),
                             }
                         )
                 st.dataframe(
@@ -490,10 +617,95 @@ def render_benchmark():
                     use_container_width=True,
                 )
                 st.caption(
-                    "This measures retrieval latency only; it does not imply "
-                    "which results are most relevant."
+                    "Cosine similarity is a relevance proxy, not accuracy. "
+                    "Ground-truth accuracy requires labeled relevant results."
                 )
-            except (ValueError, FileNotFoundError) as error:
+                st.subheader("Relevance proxy by pipeline")
+                st.bar_chart(
+                    measurements,
+                    x="Pipeline",
+                    y="Mean cosine similarity",
+                    y_label="Mean cosine similarity",
+                    height=280,
+                )
+
+                st.subheader("Answers by retrieval pipeline")
+                st.caption(
+                    "Each answer uses that pipeline's own retrieved results. "
+                    "The same configured answer model is used for a fair "
+                    "comparison; up to three OpenAI calls may incur API charges."
+                )
+                from generation.openai_client import OpenAIAnswerGenerator
+
+                answer_generator = OpenAIAnswerGenerator()
+                pipeline_answers = []
+                for name, results in retrieval_results.items():
+                    if not results:
+                        pipeline_answers.append(
+                            {
+                                "pipeline": name,
+                                "error": (
+                                    "No results were retrieved, so this "
+                                    "pipeline could not generate an answer."
+                                ),
+                            }
+                        )
+                        continue
+
+                    try:
+                        with st.spinner(f"Generating the {name} answer..."):
+                            started = perf_counter()
+                            response = answer_generator.generate_answer(
+                                question.strip(),
+                                results,
+                            )
+                            elapsed_ms = (perf_counter() - started) * 1000
+                        usage = response.get("usage")
+                        if usage:
+                            st.session_state.total_tokens += usage[
+                                "total_tokens"
+                            ]
+                            st.session_state.last_usage = usage
+                        pipeline_answers.append(
+                            {
+                                "pipeline": name,
+                                "model": response["model"],
+                                "answer": response["answer"],
+                                "elapsed_ms": elapsed_ms,
+                                "usage": usage,
+                            }
+                        )
+                    except AuthenticationError:
+                        st.error(
+                            "OpenAI rejected the configured API key. "
+                            "Update OPENAI_API_KEY in .env."
+                        )
+                        break
+                    except (ValueError, OpenAIError) as error:
+                        pipeline_answers.append(
+                            {"pipeline": name, "error": str(error)}
+                        )
+
+                for answer in pipeline_answers:
+                    with st.container(border=True):
+                        st.markdown(f"**{answer['pipeline']}**")
+                        if "error" in answer:
+                            st.error(answer["error"])
+                            continue
+                        st.caption(
+                            f"Answer generated with {answer['model']} "
+                            f"in {answer['elapsed_ms']:.0f} ms."
+                        )
+                        st.write(answer["answer"])
+                        if answer["usage"]:
+                            st.caption(
+                                "Tokens: "
+                                f"{answer['usage']['total_tokens']} "
+                                f"(prompt {answer['usage']['prompt_tokens']}, "
+                                "completion "
+                                f"{answer['usage']['completion_tokens']})"
+                            )
+            except (ValueError, FileNotFoundError, OpenAIError) as error:
                 st.error(str(error))
     if st.button("Ask with Auto RAG", key="benchmark_use_hybrid"):
         st.session_state.rag_mode = "Auto RAG"
@@ -540,6 +752,8 @@ def main():
         st.caption("Upload and save files, then select which documents to use.")
         render_upload_panel()
         documents = get_uploaded_documents()
+        render_document_delete_messages()
+        render_document_delete_panel(documents, "documents")
         st.markdown("### Select documents")
         selected_names = st.multiselect(
             "Documents available to RETRIX",
