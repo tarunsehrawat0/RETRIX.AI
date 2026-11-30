@@ -4,35 +4,39 @@
 def load_css(dark_mode=False):
     """Return dashboard styles for the selected color theme."""
     if dark_mode:
-        background = "#0d0d0d"
-        surface = "#171717"
-        text = "#f4f1df"
-        muted = "#a9a69a"
-        border = "#34332d"
-        accent_soft = "#29260f"
-        hero_background = "#f6d400"
-        hero_highlight = "#0d0d0d"
-        hero_tagline = "#0d0d0d"
-        hero_ink = "#0d0d0d"
-        accent = "#f6d400"
+        background = "#0c2529"
+        surface = "#12363a"
+        text = "#eef2ec"
+        muted = "#a2b3ad"
+        border = "#2b4a4b"
+        accent_soft = "#193d40"
+        accent = "#cdc8f6"
     else:
-        background = "#f6d400"
-        surface = "#ffe978"
-        text = "#0d0d0d"
-        muted = "#4d4617"
-        border = "#d4b900"
-        accent_soft = "#fff19b"
-        hero_background = "#0d0d0d"
-        hero_highlight = "#f6d400"
-        hero_tagline = "#f6d400"
-        hero_ink = "#f6d400"
-        accent = "#0d0d0d"
+        background = "#f5f4ee"
+        surface = "#ffffff"
+        text = "#10292d"
+        muted = "#66726f"
+        border = "#e2e0d6"
+        accent_soft = "#f0efe8"
+        accent = "#8c7b33"
+
+    sidebar_background = "#10383c"
+    sidebar_border = "#285057"
+    sidebar_text = "#eef2ec"
+    sidebar_muted = "#a2b8b2"
+    sidebar_active = "#0c2f35"
+
+    hero_background = "#f5f4ee"
+    hero_ink = "#10292d"
+    hero_muted = "#66726f"
+    hero_accent = "#8c7b33"
+    hero_lilac = "#cdc8f6"
 
     return f"""
     <style>
     :root {{
         color-scheme: {"dark" if dark_mode else "light"};
-        --primary-color: #f6d400;
+        --primary-color: #0f3238;
     }}
 
     .stApp {{
@@ -57,23 +61,24 @@ def load_css(dark_mode=False):
     section[data-testid="stSidebar"][data-collapsed="false"] {{
         display: block !important;
         min-width: 260px;
-        background: {surface};
-        border-right: 1px solid {border};
+        background: {sidebar_background};
+        border-right: 1px solid {sidebar_border};
     }}
 
     [data-testid="stSidebar"] > div:first-child {{
-        background: {surface};
+        background: {sidebar_background};
     }}
 
     [data-testid="stSidebarContent"] {{
         padding-top: 1.2rem;
+        background: {sidebar_background};
     }}
 
     [data-testid="stVerticalBlockBorderWrapper"] {{
         background: {surface};
         border-color: {border};
-        border-radius: 15px;
-        box-shadow: 0 3px 14px #1315220a;
+        border-radius: 17px;
+        box-shadow: 0 4px 18px #10292d0a;
     }}
 
     [data-testid="stVerticalBlockBorderWrapper"] > div {{
@@ -93,29 +98,29 @@ def load_css(dark_mode=False):
         width: 42px;
         height: 42px;
         flex: 0 0 42px;
-        border-radius: 12px;
-        background: #f6d400;
-        color: #0d0d0d;
+        border-radius: 14px;
+        background: #0c2f35;
+        color: #ffffff;
         font-size: 23px;
         font-weight: 800;
-        box-shadow: 0 6px 18px #0d0d0d24;
+        box-shadow: 0 6px 18px #0f32382b;
     }}
 
     .sidebar-title {{
-        color: {text};
+        color: {sidebar_text};
         font-size: 15px;
         font-weight: 800;
         letter-spacing: 0.3px;
     }}
 
     .sidebar-subtitle {{
-        color: {muted};
+        color: {sidebar_muted};
         font-size: 12px;
         margin-top: 2px;
     }}
 
     .sidebar-section-label {{
-        color: {muted};
+        color: {sidebar_muted};
         font-size: 10px;
         font-weight: 750;
         letter-spacing: 1.25px;
@@ -133,131 +138,282 @@ def load_css(dark_mode=False):
         flex-direction: column;
         justify-content: center;
         box-sizing: border-box;
-        min-height: max(620px, calc(100svh - 130px));
+        min-height: 0;
         overflow: hidden;
-        padding: 44px 38px 32px;
+        padding: clamp(42px, 7vh, 78px) clamp(18px, 5vw, 64px) 40px;
         border: 0;
-        border-radius: 4px;
+        border-radius: 22px;
         background: {hero_background};
-        box-shadow: none;
+        box-shadow: 0 16px 54px #10292d0b;
         animation: hero-rise 800ms cubic-bezier(.2,.8,.2,1) both;
     }}
 
-    .st-key-hero_landing > div[data-testid="stVerticalBlock"] {{
-        justify-content: center;
-        gap: 1rem;
+    .st-key-hero_landing > [data-testid="stElementContainer"] {{
+        width: 100%;
     }}
 
     .st-key-hero_landing::before {{
         position: absolute;
         z-index: -1;
-        inset: -12%;
-        border-radius: 46% 54% 60% 40% / 48% 42% 58% 52%;
+        inset: 0;
         background:
-            radial-gradient(ellipse at 12% 12%, {hero_ink} 0 8%, transparent 8.5%),
-            radial-gradient(ellipse at 95% 12%, {hero_ink} 0 4%, transparent 4.5%),
-            radial-gradient(ellipse at 108% 108%, {hero_ink} 0 9%, transparent 9.5%),
-            radial-gradient(ellipse at 12% 88%, {hero_ink} 0 7%, transparent 7.5%);
+            radial-gradient(ellipse at 12% 4%, #cdc8f640 0, transparent 26%),
+            radial-gradient(ellipse at 92% 18%, #f2c4b433 0, transparent 22%);
         content: "";
-        filter: blur(1px);
-        animation: ink-drift 16s ease-in-out infinite alternate;
+        pointer-events: none;
     }}
 
     .st-key-hero_landing [data-testid="stHorizontalBlock"] {{
-        max-width: 500px;
+        max-width: 460px;
         width: 100%;
         margin: 0 auto;
+        gap: 12px;
     }}
 
     .hero-panel {{
         position: relative;
         text-align: center;
         width: 100%;
+        margin: 0 auto;
     }}
 
     .hero-eyebrow {{
-        color: {hero_ink};
+        color: {hero_accent};
         font-size: 11px;
         font-weight: 800;
-        letter-spacing: 2px;
-        margin-bottom: 14px;
+        letter-spacing: 2.2px;
+        margin-bottom: 19px;
         animation: hero-fade-up 650ms 100ms both;
-    }}
-
-    .hero-wordmark {{
-        display: flex;
-        justify-content: center;
-        align-items: baseline;
-        gap: 0.04em;
-        margin: 0 auto 22px;
-        color: {hero_ink};
-        font-size: clamp(68px, 13vw, 178px);
-        font-weight: 850;
-        letter-spacing: -0.085em;
-        line-height: 0.8;
-        animation: hero-text-reveal 1000ms 100ms cubic-bezier(.2,.7,.2,1) both;
-    }}
-
-    .hero-wordmark em {{
-        color: {hero_ink};
-        font-family: "Brush Script MT", "Segoe Script", cursive;
-        font-size: 0.78em;
-        font-weight: 700;
-        letter-spacing: -0.04em;
-        transform: rotate(-8deg) translateY(0.06em);
     }}
 
     .hero-panel h1 {{
         color: {hero_ink};
-        font-size: clamp(22px, 2.8vw, 36px);
-        font-weight: 600;
-        letter-spacing: -1.5px;
-        line-height: 1.08;
-        margin: 0 auto 18px;
-        text-transform: uppercase;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: clamp(42px, 6vw, 76px);
+        font-weight: 500;
+        letter-spacing: -2.7px;
+        line-height: 0.99;
+        margin: 0 auto 22px;
         animation: hero-fade-up 850ms 220ms both;
     }}
 
     .hero-panel h1 span {{
-        color: {hero_highlight};
-        text-shadow: none;
+        color: {hero_accent};
+        font-style: italic;
     }}
 
     .hero-subheading {{
         color: {hero_ink};
-        font-size: clamp(17px, 2.2vw, 21px);
+        font-size: clamp(16px, 2vw, 19px);
         font-weight: 650;
-        margin: 0 auto 11px;
+        margin: 0 auto 10px;
         animation: hero-fade-up 700ms 360ms both;
     }}
 
     .hero-panel p {{
-        color: {hero_ink};
-        font-size: 16px;
-        line-height: 1.65;
+        color: {hero_muted};
+        font-size: 15px;
+        line-height: 1.7;
         margin: 0 auto;
         max-width: 650px;
         animation: hero-fade-up 700ms 470ms both;
     }}
 
     .hero-tagline {{
-        color: {hero_tagline};
+        color: {hero_muted};
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 0.5px;
-        margin-top: 12px;
+        margin-top: 17px;
         text-align: center;
         animation: hero-fade-up 700ms 580ms both;
     }}
 
-    .hero-credit {{
-        color: {hero_ink};
-        opacity: 0.62;
-        font-size: 11px;
-        letter-spacing: 0.4px;
-        margin-top: 4px;
-        text-align: center;
-        animation: hero-fade-up 700ms 680ms both;
+    .hero-preview {{
+        position: relative;
+        max-width: 850px;
+        margin: 34px auto 0;
+        overflow: hidden;
+        border: 1px solid #e2e0d6;
+        border-radius: 18px;
+        background: #ffffff;
+        box-shadow: 0 24px 70px #10292d16, 0 3px 12px #10292d0a;
+        animation: hero-fade-up 850ms 400ms both;
+        text-align: left;
+    }}
+
+    .preview-topbar {{
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 54px;
+        padding: 0 22px;
+        border-bottom: 1px solid #e2e0d6;
+        background: #fbfbf8;
+    }}
+
+    .preview-brand-mark {{
+        display: grid;
+        width: 26px;
+        height: 26px;
+        place-items: center;
+        border-radius: 8px;
+        background: #0f3238;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 800;
+    }}
+
+    .preview-brand-name {{
+        color: #10292d;
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: 0.1px;
+    }}
+
+    .preview-live {{
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-left: auto;
+        color: #66726f;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+    }}
+
+    .preview-live i {{
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #2f7d57;
+        box-shadow: 0 0 0 3px #2f7d5718;
+    }}
+
+    .preview-content {{
+        padding: 26px clamp(18px, 4vw, 40px) 28px;
+    }}
+
+    .preview-heading-row {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 21px;
+    }}
+
+    .preview-overline,
+    .preview-list-heading {{
+        color: #8c7b33;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 1.35px;
+    }}
+
+    .preview-heading {{
+        color: #10292d;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 22px;
+        letter-spacing: -0.45px;
+        margin-top: 5px;
+    }}
+
+    .preview-ready {{
+        padding: 7px 10px;
+        border: 1px solid #e2e0d6;
+        border-radius: 999px;
+        color: #66726f;
+        font-size: 9px;
+        font-weight: 750;
+        letter-spacing: 0.7px;
+        white-space: nowrap;
+    }}
+
+    .preview-metrics {{
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 25px;
+    }}
+
+    .preview-metric {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 15px 17px;
+        border: 1px solid #e8e7df;
+        border-radius: 12px;
+        background: #fbfbf8;
+    }}
+
+    .preview-metric span {{
+        color: #66726f;
+        font-size: 12px;
+        font-weight: 550;
+    }}
+
+    .preview-metric strong {{
+        color: #10292d;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 27px;
+        font-weight: 500;
+        line-height: 1;
+    }}
+
+    .preview-list-heading {{
+        display: flex;
+        justify-content: space-between;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #e2e0d6;
+        color: #66726f;
+        font-size: 9px;
+    }}
+
+    .preview-file-row {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        min-height: 42px;
+        border-bottom: 1px solid #efeee8;
+        color: #263d3f;
+        font-size: 12px;
+    }}
+
+    .preview-file-row > span:first-child {{
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }}
+
+    .preview-file-type {{
+        display: inline-grid;
+        flex: 0 0 32px;
+        height: 23px;
+        place-items: center;
+        border-radius: 6px;
+        background: #cdc8f64a;
+        color: #4a467b;
+        font-size: 8px;
+        font-weight: 800;
+    }}
+
+    .preview-file-status {{
+        color: #2f7d57;
+        font-size: 10px;
+        font-weight: 650;
+        white-space: nowrap;
+    }}
+
+    .preview-empty {{
+        padding: 15px 0 2px;
+        color: #66726f;
+        font-size: 12px;
     }}
 
     #workspace,
@@ -268,7 +424,7 @@ def load_css(dark_mode=False):
     }}
 
     .section-link {{
-        color: {hero_highlight} !important;
+        color: {accent} !important;
         display: inline-flex;
         font-size: 13px;
         font-weight: 700;
@@ -283,13 +439,13 @@ def load_css(dark_mode=False):
     }}
 
     .st-key-explore_retrix button {{
-        background: {hero_ink};
-        border: 1px solid transparent;
-        color: {hero_background};
+        background: #0f3238;
+        border: 1px solid #0f3238;
+        color: #ffffff;
         font-size: 14px;
         font-weight: 750;
         min-height: 46px;
-        box-shadow: 0 7px 24px #0d0d0d2e;
+        box-shadow: 0 7px 24px #0f32382e;
         transition:
             transform 180ms ease,
             box-shadow 180ms ease,
@@ -298,15 +454,16 @@ def load_css(dark_mode=False):
     }}
 
     .st-key-explore_retrix button:hover {{
-        background: {hero_highlight};
-        box-shadow: 0 10px 32px #0d0d0d45;
+        background: #17464b;
+        border-color: #17464b;
+        box-shadow: 0 10px 32px #0f32383b;
         transform: translateY(-2px);
     }}
 
     .st-key-hero_upload_documents button {{
-        background: transparent;
-        border: 1px solid {hero_ink}80;
-        color: {hero_ink};
+        background: {hero_lilac};
+        border: 1px solid {hero_lilac};
+        color: #1e1a44;
         font-weight: 700;
         min-height: 46px;
         transition:
@@ -317,9 +474,9 @@ def load_css(dark_mode=False):
     }}
 
     .st-key-hero_upload_documents button:hover {{
-        background: {hero_ink}12;
-        border-color: {hero_ink};
-        box-shadow: 0 8px 26px {hero_ink}20;
+        background: #beb8ef;
+        border-color: #beb8ef;
+        box-shadow: 0 8px 26px #cdc8f644;
         transform: translateY(-2px);
     }}
 
@@ -367,16 +524,16 @@ def load_css(dark_mode=False):
     }}
 
     [data-testid="stBaseButton-primary"] {{
-        background: #0d0d0d;
-        border-color: #0d0d0d;
-        color: #f6d400;
+        background: #0f3238;
+        border-color: #0f3238;
+        color: #ffffff;
         font-weight: 700;
     }}
 
     [data-testid="stBaseButton-primary"]:hover {{
-        background: #29260f;
-        border-color: #29260f;
-        color: #f6d400;
+        background: #17464b;
+        border-color: #17464b;
+        color: #ffffff;
     }}
 
     @keyframes hero-rise {{
@@ -400,11 +557,6 @@ def load_css(dark_mode=False):
             opacity: 1;
             transform: translateY(0);
         }}
-    }}
-
-    @keyframes ink-drift {{
-        from {{ transform: rotate(-4deg) scale(.98); }}
-        to {{ transform: rotate(4deg) scale(1.05); }}
     }}
 
     [data-testid="stSelectbox"] [data-baseweb="select"] > div {{
@@ -431,8 +583,8 @@ def load_css(dark_mode=False):
     }}
 
     [data-testid="stTextInput"] input:focus {{
-        border-color: {accent};
-        box-shadow: 0 0 0 1px {accent};
+        border-color: #0f3238;
+        box-shadow: 0 0 0 1px #0f3238;
     }}
 
     [data-testid="stFileUploader"] {{
@@ -471,19 +623,20 @@ def load_css(dark_mode=False):
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {{
         background: transparent;
         border-color: transparent;
-        color: {text};
+        color: {sidebar_text};
         font-weight: 500;
     }}
 
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover {{
-        background: {accent_soft};
+        background: {sidebar_active};
         border-color: transparent;
+        color: #ffffff;
     }}
 
     [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {{
-        background: #0d0d0d;
-        border-color: #0d0d0d;
-        color: #f6d400;
+        background: {sidebar_active};
+        border-color: {sidebar_active};
+        color: #ffffff;
         font-weight: 700;
         box-shadow: none;
     }}
@@ -503,9 +656,8 @@ def load_css(dark_mode=False):
         }}
 
         .st-key-hero_landing {{
-            min-height: max(560px, calc(100svh - 155px));
-            padding: 34px 18px 28px;
-            border-radius: 18px;
+            padding: 38px 16px 26px;
+            border-radius: 17px;
         }}
 
         .st-key-hero_landing [data-testid="stHorizontalBlock"] {{
@@ -513,17 +665,46 @@ def load_css(dark_mode=False):
         }}
 
         .hero-panel h1 {{
-            font-size: clamp(30px, 8vw, 40px);
-            letter-spacing: -1.2px;
+            font-size: clamp(42px, 11vw, 60px);
+            letter-spacing: -1.8px;
         }}
 
-        .hero-wordmark {{
-            font-size: clamp(44px, 14vw, 84px);
+        .hero-panel p {{
+            font-size: 13px;
         }}
 
         .hero-tagline {{
             font-size: 11px;
             line-height: 1.8;
+        }}
+
+        .hero-preview {{
+            margin-top: 27px;
+            border-radius: 14px;
+        }}
+
+        .preview-topbar {{
+            min-height: 48px;
+            padding: 0 14px;
+        }}
+
+        .preview-content {{
+            padding: 20px 14px;
+        }}
+
+        .preview-metrics {{
+            gap: 8px;
+        }}
+
+        .preview-metric {{
+            align-items: flex-start;
+            flex-direction: column-reverse;
+            gap: 7px;
+            padding: 12px;
+        }}
+
+        .preview-metric span {{
+            font-size: 10px;
         }}
 
         .st-key-explore_retrix button,

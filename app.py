@@ -1,6 +1,7 @@
 """RETRIX-AI document intelligence dashboard."""
 
 from datetime import datetime
+from html import escape
 from pathlib import Path
 from time import perf_counter
 
@@ -42,13 +43,9 @@ st.set_page_config(
 )
 
 if "dark_mode" not in st.session_state:
-    st.session_state.dark_mode = True
+    st.session_state.dark_mode = False
 if "page" not in st.session_state:
     st.session_state.page = "Dashboard"
-if "show_uploader" not in st.session_state:
-    st.session_state.show_uploader = False
-if "workspace_open" not in st.session_state:
-    st.session_state.workspace_open = False
 if "rag_mode" not in st.session_state:
     st.session_state.rag_mode = "Auto RAG"
 if "total_tokens" not in st.session_state:
@@ -183,22 +180,6 @@ def render_sidebar():
                 st.rerun()
         st.divider()
         st.toggle("Dark mode", key="dark_mode")
-
-
-def render_feature_card(icon, title, description, button_label, key):
-    """Render one feature card and return whether it was selected."""
-    with st.container(border=True):
-        st.markdown(
-            f'<div class="feature-icon">{icon}</div>'
-            f'<div class="feature-title">{title}</div>'
-            f'<div class="feature-description">{description}</div>',
-            unsafe_allow_html=True,
-        )
-        return st.button(
-            button_label,
-            key=key,
-            use_container_width=True,
-        )
 
 
 def save_uploaded_files(uploaded_files):
@@ -532,15 +513,43 @@ def render_document_table(documents):
 
 
 def render_dashboard(documents):
+    selected_names = set(
+        st.session_state.get(
+            "selected_document_names",
+            [documents[0].name] if documents else [],
+        )
+    )
+    selected_count = sum(path.name in selected_names for path in documents)
+    workspace_status = (
+        "READY TO SEARCH"
+        if selected_count
+        else "SELECT DOCUMENTS"
+        if documents
+        else "UPLOAD TO BEGIN"
+    )
+    preview_rows = "".join(
+        '<div class="preview-file-row">'
+        f'<span><span class="preview-file-type">'
+        f'{escape(path.suffix.upper().lstrip("."))}</span>'
+        f'{escape(path.name)}</span>'
+        '<span class="preview-file-status">Available</span>'
+        '</div>'
+        for path in documents[:3]
+    )
+    if not preview_rows:
+        preview_rows = (
+            '<div class="preview-empty">'
+            'Upload a document to start building your knowledge base.'
+            '</div>'
+        )
+
     with st.container(key="hero_landing"):
         st.markdown(
             '<section class="hero-panel">'
-            '<div class="hero-wordmark" aria-label="RETRIX AI">'
-            'RETRIX<em>AI</em></div>'
             '<div class="hero-eyebrow">DOCUMENT INTELLIGENCE / '
             'RETRIEVAL REIMAGINED</div>'
-            '<h1>Your Documents, Your Knowledge,<br>'
-            '<span>Powered by AI.</span></h1>'
+            '<h1>Your documents,<br>'
+            '<span>in context.</span></h1>'
             '<div class="hero-subheading">Upload documents. Ask questions. '
             'Get intelligent answers.</div>'
             '<p>An intelligent RAG platform with automated pipeline selection, '
@@ -556,7 +565,7 @@ def render_dashboard(documents):
                 type="primary",
                 use_container_width=True,
             ):
-                st.session_state.workspace_open = True
+                st.session_state.page = "Ask Your Documents"
                 st.rerun()
         with cta_secondary:
             if st.button(
@@ -564,102 +573,39 @@ def render_dashboard(documents):
                 key="hero_upload_documents",
                 use_container_width=True,
             ):
-                st.session_state.workspace_open = True
                 st.session_state.page = "Documents"
                 st.rerun()
         st.markdown(
-            '<div class="hero-tagline">Smarter Retrieval. Better Answers. '
-            'Transparent AI Costs.</div>'
-            '<div class="hero-credit">Built by Tarun Sehrawat</div>',
+            '<section class="hero-preview" aria-label="Document workspace preview">'
+            '<div class="preview-topbar">'
+            '<span class="preview-brand-mark">R</span>'
+            '<span class="preview-brand-name">RETRIX workspace</span>'
+            '<span class="preview-live"><i></i> YOUR DOCUMENTS</span>'
+            '</div>'
+            '<div class="preview-content">'
+            '<div class="preview-heading-row">'
+            '<div><div class="preview-overline">KNOWLEDGE BASE</div>'
+            '<div class="preview-heading">Workspace overview</div></div>'
+            f'<div class="preview-ready">{workspace_status}</div>'
+            '</div>'
+            '<div class="preview-metrics">'
+            '<div class="preview-metric"><span>Documents available</span>'
+            f'<strong>{len(documents)}</strong></div>'
+            '<div class="preview-metric"><span>Selected for questions</span>'
+            f'<strong>{selected_count}</strong></div>'
+            '</div>'
+            '<div class="preview-list-heading">'
+            '<span>RECENT DOCUMENTS</span><span>STATUS</span></div>'
+            f'{preview_rows}'
+            '</div>'
+            '</section>',
             unsafe_allow_html=True,
         )
-
-    if not st.session_state.workspace_open:
-        return
-
-    st.markdown(
-        '<div id="workspace" class="section-kicker">YOUR WORKSPACE</div>'
-        '<div class="section-heading">Get started</div>',
-        unsafe_allow_html=True,
-    )
-    left, right = st.columns(2, gap="medium")
-    with left:
-        upload_clicked = render_feature_card(
-            "＋",
-            "Upload documents",
-            "PDF, DOCX, TXT, CSV",
-            "Add documents",
-            "upload_card",
+        st.markdown(
+            '<div class="hero-tagline">Smarter retrieval. Better answers. '
+            'Transparent AI costs.</div>',
+            unsafe_allow_html=True,
         )
-        if upload_clicked:
-            st.session_state.show_uploader = True
-    with right:
-        with st.container(border=True):
-            st.markdown('<div id="auto-rag"></div>', unsafe_allow_html=True)
-            st.markdown(
-                '<div class="feature-icon">⌘</div>'
-                '<div class="feature-title">Auto RAG</div>'
-                '<div class="feature-description">Choose a search pipeline</div>',
-                unsafe_allow_html=True,
-            )
-            st.selectbox(
-                "Retrieval strategy",
-                ["Auto RAG", "Semantic search", "Keyword search"],
-                key="rag_mode",
-                label_visibility="collapsed",
-            )
-            st.markdown(
-                '<a class="section-link" href="#ask-documents">'
-                'Ask with this pipeline <span aria-hidden="true">→</span></a>',
-                unsafe_allow_html=True,
-            )
-    left, right = st.columns(2, gap="medium")
-    with left:
-        benchmark_clicked = render_feature_card(
-            "↗",
-            "Benchmark",
-            "Compare retrieval speed across pipelines",
-            "Open benchmark",
-            "benchmark_card",
-        )
-    with right:
-        usage = st.session_state.last_usage
-        with st.container(border=True):
-            st.markdown(
-                '<div id="cost-analytics"></div>'
-                '<div class="feature-icon">◉</div>'
-                '<div class="feature-title">Cost analytics</div>'
-                '<div class="feature-description">Usage from completed '
-                'answers in this session.</div>',
-                unsafe_allow_html=True,
-            )
-            metric_left, metric_right = st.columns(2)
-            metric_left.metric(
-                "Session tokens",
-                st.session_state.total_tokens,
-            )
-            metric_right.metric(
-                "Last answer",
-                usage["total_tokens"] if usage else "—",
-            )
-            analytics_clicked = st.button(
-                "Open cost analytics",
-                key="analytics_card",
-                use_container_width=True,
-            )
-
-    if benchmark_clicked:
-        navigate_to_page("Benchmark")
-        st.rerun()
-    if analytics_clicked:
-        navigate_to_page("Cost analytics")
-        st.rerun()
-
-    if st.session_state.show_uploader:
-        with st.container(border=True):
-            render_upload_panel()
-
-    render_document_chat(documents)
 
 
 def render_auto_rag_page(documents):
