@@ -132,17 +132,22 @@ def save_uploaded_files(uploaded_files):
 def render_upload_panel():
     st.markdown("#### Upload documents")
     st.caption("Supported formats: PDF, DOCX, TXT, and CSV.")
-    uploaded_files = st.file_uploader(
-        "Choose documents",
-        type=SUPPORTED_TYPES,
-        accept_multiple_files=True,
-        label_visibility="collapsed",
-        key="document_uploader",
-    )
-    if uploaded_files and st.button("Add documents", type="primary"):
-        save_uploaded_files(uploaded_files)
-        st.success(f"Added {len(uploaded_files)} document(s).")
-        st.rerun()
+    with st.form("document_upload_form", clear_on_submit=True):
+        uploaded_files = st.file_uploader(
+            "Choose documents",
+            type=SUPPORTED_TYPES,
+            accept_multiple_files=True,
+            label_visibility="collapsed",
+            key="document_uploader",
+        )
+        submitted = st.form_submit_button("Save", type="primary")
+    if submitted:
+        if not uploaded_files:
+            st.warning("Choose at least one document before saving.")
+        else:
+            save_uploaded_files(uploaded_files)
+            st.success(f"Saved {len(uploaded_files)} document(s).")
+            st.rerun()
 
 
 @st.cache_resource(
@@ -263,7 +268,7 @@ def render_dashboard(documents):
                 use_container_width=True,
             ):
                 st.session_state.workspace_open = True
-                st.session_state.show_uploader = True
+                st.session_state.page = "Documents"
                 st.rerun()
         st.markdown(
             '<div class="hero-tagline">Smarter Retrieval. Better Answers. '
@@ -520,8 +525,21 @@ def main():
             navigate_to_page("Dashboard")
             st.rerun()
         st.markdown("## Documents")
-        st.caption("Your files are stored in the local workspace.")
+        st.caption("Upload and save files, then select which documents to use.")
         render_upload_panel()
+        documents = get_uploaded_documents()
+        st.markdown("### Select documents")
+        selected_names = st.multiselect(
+            "Documents available to RETRIX",
+            options=[path.name for path in documents],
+            key="selected_document_names",
+            placeholder="Select one or more uploaded documents",
+            help="Selected documents are used by Ask Your Documents.",
+        )
+        if selected_names:
+            st.success(f"{len(selected_names)} document(s) selected for RETRIX.")
+        elif documents:
+            st.info("Select at least one document to use it for questions.")
         render_document_table(documents)
     elif page == "Benchmark":
         render_benchmark()
