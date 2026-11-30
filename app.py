@@ -14,6 +14,18 @@ ROOT_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = ROOT_DIR / "data" / "uploads"
 SUPPORTED_TYPES = ["pdf", "docx", "txt", "csv"]
 PAGES = ["Dashboard", "Benchmark", "Cost analytics", "Documents"]
+OPENAI_TEXT_PRICING_PER_MILLION = {
+    "gpt-4o-mini": {
+        "input": 0.15,
+        "cached_input": 0.075,
+        "output": 0.60,
+    },
+    "gpt-5-mini": {
+        "input": 0.25,
+        "cached_input": 0.025,
+        "output": 2.00,
+    },
+}
 
 st.set_page_config(
     page_title="RETRIX AI",
@@ -36,6 +48,8 @@ if "total_tokens" not in st.session_state:
     st.session_state.total_tokens = 0
 if "last_usage" not in st.session_state:
     st.session_state.last_usage = None
+if "usage_records" not in st.session_state:
+    st.session_state.usage_records = []
 
 st.markdown(
     load_css(dark_mode=st.session_state.dark_mode),
@@ -74,6 +88,67 @@ def sync_page_from_navigation():
 def navigate_to_page(page):
     """Set the destination used by the shared dashboard navigation."""
     st.session_state.page = page
+
+
+def estimate_context_tokens(text):
+    """Estimate context size consistently for RAG savings comparisons."""
+    import tiktoken
+
+    return len(
+        tiktoken.get_encoding("cl100k_base").encode(
+            text,
+            disallowed_special=(),
+        )
+    )
+
+
+def estimate_openai_cost(model, usage):
+    """Estimate standard text API cost for supported OpenAI model families."""
+    pricing = next(
+        (
+            rates
+            for model_prefix, rates in OPENAI_TEXT_PRICING_PER_MILLION.items()
+            if (
+                model == model_prefix
+                or model.startswith(f"{model_prefix}-")
+            )
+        ),
+        None,
+    )
+    if not pricing:
+        return None
+
+    prompt_tokens = usage["prompt_tokens"]
+    cached_tokens = min(usage.get("cached_tokens", 0), prompt_tokens)
+    completion_tokens = usage["completion_tokens"]
+    return (
+        (prompt_tokens - cached_tokens) * pricing["input"]
+        + cached_tokens * pricing["cached_input"]
+        + completion_tokens * pricing["output"]
+    ) / 1_000_000
+
+
+def record_answer_usage(response, estimated_tokens_saved=0):
+    """Record actual API usage with estimated cost and context savings."""
+    usage = response.get("usage")
+    if not usage:
+        st.session_state.last_usage = None
+        return
+
+    model = response["model"]
+    record = {
+        "Model": model,
+        "Tokens used": usage["total_tokens"],
+        "Tokens saved": estimated_tokens_saved,
+        "Estimated cost": estimate_openai_cost(model, usage),
+    }
+    st.session_state.usage_records.append(record)
+    st.session_state.total_tokens += usage["total_tokens"]
+    st.session_state.last_usage = {
+        **usage,
+        "model": model,
+        "estimated_cost": record["Estimated cost"],
+    }
 
 
 def render_header():
@@ -291,13 +366,21 @@ def _build_retriever_cached(document_signature):
         raise ValueError(
             "No readable text was found in the uploaded documents."
         )
+    full_document_tokens = estimate_context_tokens(
+        "\n\n".join(document["text"] for document in cleaned_documents)
+    )
 
     embedding_model = get_embedding_model()
     vectors = embedding_model.embed_documents(chunks)
     vector_store = FAISSVectorStore(embedding_model.dimension)
     vector_store.add_documents(chunks, vectors)
     bm25_retriever = BM25Retriever(chunks)
-    return embedding_model, vector_store, bm25_retriever
+    return (
+        embedding_model,
+        vector_store,
+        bm25_retriever,
+        full_document_tokens,
+    )
 
 
 def build_retriever(documents):
@@ -318,7 +401,12 @@ def answer_document_question(question, documents):
     from backend.hybrid_search import HybridRetriever
     from generation.openai_client import OpenAIAnswerGenerator
 
-    embedding_model, vector_store, bm25_retriever = build_retriever(documents)
+    (
+        embedding_model,
+        vector_store,
+        bm25_retriever,
+        full_document_tokens,
+    ) = build_retriever(documents)
     query_embedding = embedding_model.embed_query(question)
 
     if st.session_state.rag_mode == "Keyword search":
@@ -331,6 +419,13 @@ def answer_document_question(question, documents):
 
     generator = OpenAIAnswerGenerator()
     response = generator.generate_answer(question, results)
+    retrieved_context_tokens = estimate_context_tokens(
+        generator.build_context(results)
+    )
+    response["estimated_tokens_saved"] = max(
+        0,
+        full_document_tokens - retrieved_context_tokens,
+    )
     return response, results
 
 
@@ -387,10 +482,10 @@ def render_document_chat(documents, show_document_selector=True):
                         selected_documents,
                     )
                 st.session_state.last_answer = response["answer"]
-                usage = response.get("usage")
-                st.session_state.last_usage = usage
-                if usage:
-                    st.session_state.total_tokens += usage["total_tokens"]
+                record_answer_usage(
+                    response,
+                    response.get("estimated_tokens_saved", 0),
+                )
             except AuthenticationError:
                 st.error(
                     "OpenAI rejected the configured API key. Replace "
@@ -602,9 +697,12 @@ def render_benchmark():
 
             try:
                 with st.spinner("Comparing retrieval methods..."):
-                    model, vector_store, bm25 = build_retriever(
-                        selected_documents
-                    )
+                    (
+                        model,
+                        vector_store,
+                        bm25,
+                        full_document_tokens,
+                    ) = build_retriever(selected_documents)
                     query_vector = model.embed_query(question.strip())
                     measurements = []
                     retrieval_results = {}
@@ -689,11 +787,17 @@ def render_benchmark():
                             )
                             elapsed_ms = (perf_counter() - started) * 1000
                         usage = response.get("usage")
-                        if usage:
-                            st.session_state.total_tokens += usage[
-                                "total_tokens"
-                            ]
-                            st.session_state.last_usage = usage
+                        retrieved_context_tokens = estimate_context_tokens(
+                            answer_generator.build_context(results)
+                        )
+                        estimated_tokens_saved = max(
+                            0,
+                            full_document_tokens - retrieved_context_tokens,
+                        )
+                        record_answer_usage(
+                            response,
+                            estimated_tokens_saved,
+                        )
                         pipeline_answers.append(
                             {
                                 "pipeline": name,
@@ -746,22 +850,100 @@ def render_cost_analytics():
         navigate_to_page("Dashboard")
         st.rerun()
     st.markdown("## Cost analytics")
-    st.caption("Usage is collected from completed RETRIX answers in this session.")
+    st.caption(
+        "Usage is collected from completed RETRIX answers in this session."
+    )
+    usage = st.session_state.last_usage
+    costs = [
+        record["Estimated cost"]
+        for record in st.session_state.usage_records
+        if record["Estimated cost"] is not None
+    ]
+    session_cost = sum(costs) if costs else None
+    tracked_tokens = sum(
+        record["Tokens used"] for record in st.session_state.usage_records
+    )
+    has_untracked_usage = tracked_tokens < st.session_state.total_tokens
+    session_cost_label = (
+        f"${session_cost:.6f}" if session_cost is not None else "Unavailable"
+    )
+    last_cost = (
+        f"${usage['estimated_cost']:.6f}"
+        if usage and usage["estimated_cost"] is not None
+        else "Unavailable"
+    )
     col1, col2 = st.columns(2)
     col1.metric("Tokens used this session", st.session_state.total_tokens)
-    usage = st.session_state.last_usage
+    col1.caption(f"Estimated API cost: {session_cost_label}")
     col2.metric(
         "Last answer tokens",
         usage["total_tokens"] if usage else "—",
     )
-    if usage:
-        col3, col4 = st.columns(2)
-        col3.metric("Prompt tokens", usage["prompt_tokens"])
-        col4.metric("Completion tokens", usage["completion_tokens"])
-    st.info(
-        "Estimated cost is not shown because pricing varies by model and is not "
-        "configured in this workspace."
+    col2.caption(f"Estimated API cost: {last_cost}")
+    col3, col4 = st.columns(2)
+    col3.metric("Prompt tokens", usage["prompt_tokens"] if usage else "—")
+    col4.metric(
+        "Completion tokens",
+        usage["completion_tokens"] if usage else "—",
     )
+
+    st.subheader("Tokens saved by using RETRIX")
+    st.caption(
+        "Estimated context tokens avoided by retrieving relevant passages "
+        "instead of sending all selected documents. Counts use cl100k_base; "
+        "they are an estimate, not billed token usage."
+    )
+    if st.session_state.usage_records:
+        model_totals = {}
+        for record in st.session_state.usage_records:
+            model = record["Model"]
+            totals = model_totals.setdefault(
+                model,
+                {
+                    "Model": model,
+                    "Tokens saved": 0,
+                    "Tokens used": 0,
+                    "Estimated cost": 0.0,
+                    "has_cost": False,
+                },
+            )
+            totals["Tokens saved"] += record["Tokens saved"]
+            totals["Tokens used"] += record["Tokens used"]
+            if record["Estimated cost"] is not None:
+                totals["Estimated cost"] += record["Estimated cost"]
+                totals["has_cost"] = True
+        rows = [
+            {
+                "Model": totals["Model"],
+                "Tokens saved": totals["Tokens saved"],
+                "Tokens used": totals["Tokens used"],
+                "Estimated cost": (
+                    f"${totals['Estimated cost']:.6f}"
+                    if totals["has_cost"]
+                    else "Unavailable"
+                ),
+            }
+            for totals in model_totals.values()
+        ]
+        st.dataframe(rows, hide_index=True, use_container_width=True)
+        if any(not totals["has_cost"] for totals in model_totals.values()):
+            st.caption(
+                "Cost is unavailable for models without a configured public "
+                "standard text rate."
+            )
+    else:
+        st.info("Completed document answers will appear here.")
+    st.caption(
+        "Estimated costs use standard OpenAI text API rates for GPT-4o mini "
+        "and GPT-5 mini; cached-input discounts are included when reported. "
+        "Actual billing may differ. "
+        "[View current OpenAI pricing](https://developers.openai.com/api/docs/pricing)."
+    )
+    if has_untracked_usage:
+        st.caption(
+            "Cost totals include answers tracked with model details; earlier "
+            "answers in this session may not have enough data for an estimate."
+        )
 
 
 def main():

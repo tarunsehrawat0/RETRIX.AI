@@ -169,10 +169,21 @@ class OpenAIAnswerGenerator:
         usage = None
 
         if response.usage:
+            prompt_details = getattr(
+                response.usage,
+                "prompt_tokens_details",
+                None,
+            )
             usage = {
                 "prompt_tokens": response.usage.prompt_tokens,
                 "completion_tokens": response.usage.completion_tokens,
-                "total_tokens": response.usage.total_tokens
+                "total_tokens": response.usage.total_tokens,
+                "cached_tokens": getattr(
+                    prompt_details,
+                    "cached_tokens",
+                    0,
+                )
+                or 0,
             }
 
         return {
