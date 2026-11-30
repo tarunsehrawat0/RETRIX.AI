@@ -535,7 +535,10 @@ def render_dashboard(documents):
     with st.container(key="hero_landing"):
         st.markdown(
             '<section class="hero-panel">'
-            '<div class="hero-eyebrow">AI-POWERED RAG PLATFORM</div>'
+            '<div class="hero-wordmark" aria-label="RETRIX AI">'
+            'RETRIX<em>AI</em></div>'
+            '<div class="hero-eyebrow">DOCUMENT INTELLIGENCE / '
+            'RETRIEVAL REIMAGINED</div>'
             '<h1>Your Documents, Your Knowledge,<br>'
             '<span>Powered by AI.</span></h1>'
             '<div class="hero-subheading">Upload documents. Ask questions. '

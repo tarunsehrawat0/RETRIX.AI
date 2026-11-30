@@ -4,30 +4,35 @@
 def load_css(dark_mode=False):
     """Return dashboard styles for the selected color theme."""
     if dark_mode:
-        background = "#10121a"
-        surface = "#191c27"
-        text = "#f4f3fa"
-        muted = "#a3a6b8"
-        border = "#303446"
-        accent_soft = "#211d32"
-        hero_background = "linear-gradient(125deg, #201a35 0%, #191d2c 60%, #172334 100%)"
-        hero_highlight = "#a78bfa"
-        hero_tagline = "#c4b5fd"
+        background = "#0d0d0d"
+        surface = "#171717"
+        text = "#f4f1df"
+        muted = "#a9a69a"
+        border = "#34332d"
+        accent_soft = "#29260f"
+        hero_background = "#f6d400"
+        hero_highlight = "#0d0d0d"
+        hero_tagline = "#0d0d0d"
+        hero_ink = "#0d0d0d"
+        accent = "#f6d400"
     else:
-        background = "#f7f8fc"
-        surface = "#ffffff"
-        text = "#202234"
-        muted = "#686b80"
-        border = "#e3e5ef"
-        accent_soft = "#f3edff"
-        hero_background = "linear-gradient(125deg, #f1eaff 0%, #f8f7ff 58%, #edf5ff 100%)"
-        hero_highlight = "#6d28d9"
-        hero_tagline = "#5b21b6"
+        background = "#f6d400"
+        surface = "#ffe978"
+        text = "#0d0d0d"
+        muted = "#4d4617"
+        border = "#d4b900"
+        accent_soft = "#fff19b"
+        hero_background = "#0d0d0d"
+        hero_highlight = "#f6d400"
+        hero_tagline = "#f6d400"
+        hero_ink = "#f6d400"
+        accent = "#0d0d0d"
 
     return f"""
     <style>
     :root {{
         color-scheme: {"dark" if dark_mode else "light"};
+        --primary-color: #f6d400;
     }}
 
     .stApp {{
@@ -89,11 +94,11 @@ def load_css(dark_mode=False):
         height: 42px;
         flex: 0 0 42px;
         border-radius: 12px;
-        background: linear-gradient(140deg, #7457ed, #3985df);
-        color: #fff;
+        background: #f6d400;
+        color: #0d0d0d;
         font-size: 23px;
         font-weight: 800;
-        box-shadow: 0 6px 18px #3b5fca40;
+        box-shadow: 0 6px 18px #0d0d0d24;
     }}
 
     .sidebar-title {{
@@ -118,7 +123,7 @@ def load_css(dark_mode=False):
     }}
 
     .top-brand span {{
-        color: #8851d8;
+        color: {accent};
     }}
 
     .st-key-hero_landing {{
@@ -128,13 +133,13 @@ def load_css(dark_mode=False):
         flex-direction: column;
         justify-content: center;
         box-sizing: border-box;
-        min-height: max(560px, calc(100svh - 190px));
+        min-height: max(620px, calc(100svh - 130px));
         overflow: hidden;
-        padding: 48px 38px 34px;
-        border: 1px solid {border};
-        border-radius: 24px;
+        padding: 44px 38px 32px;
+        border: 0;
+        border-radius: 4px;
         background: {hero_background};
-        box-shadow: 0 16px 54px #05060d30;
+        box-shadow: none;
         animation: hero-rise 800ms cubic-bezier(.2,.8,.2,1) both;
     }}
 
@@ -146,13 +151,16 @@ def load_css(dark_mode=False):
     .st-key-hero_landing::before {{
         position: absolute;
         z-index: -1;
-        inset: -55%;
+        inset: -12%;
+        border-radius: 46% 54% 60% 40% / 48% 42% 58% 52%;
         background:
-            radial-gradient(ellipse at 28% 42%, #8b5cf633 0, transparent 38%),
-            radial-gradient(ellipse at 72% 55%, #3b82f633 0, transparent 40%);
+            radial-gradient(ellipse at 12% 12%, {hero_ink} 0 8%, transparent 8.5%),
+            radial-gradient(ellipse at 95% 12%, {hero_ink} 0 4%, transparent 4.5%),
+            radial-gradient(ellipse at 108% 108%, {hero_ink} 0 9%, transparent 9.5%),
+            radial-gradient(ellipse at 12% 88%, {hero_ink} 0 7%, transparent 7.5%);
         content: "";
-        filter: blur(20px);
-        animation: hero-glow 12s ease-in-out infinite alternate;
+        filter: blur(1px);
+        animation: ink-drift 16s ease-in-out infinite alternate;
     }}
 
     .st-key-hero_landing [data-testid="stHorizontalBlock"] {{
@@ -168,31 +176,55 @@ def load_css(dark_mode=False):
     }}
 
     .hero-eyebrow {{
-        color: #8851d8;
+        color: {hero_ink};
         font-size: 11px;
         font-weight: 800;
         letter-spacing: 2px;
-        margin-bottom: 13px;
+        margin-bottom: 14px;
         animation: hero-fade-up 650ms 100ms both;
     }}
 
+    .hero-wordmark {{
+        display: flex;
+        justify-content: center;
+        align-items: baseline;
+        gap: 0.04em;
+        margin: 0 auto 22px;
+        color: {hero_ink};
+        font-size: clamp(68px, 13vw, 178px);
+        font-weight: 850;
+        letter-spacing: -0.085em;
+        line-height: 0.8;
+        animation: hero-text-reveal 1000ms 100ms cubic-bezier(.2,.7,.2,1) both;
+    }}
+
+    .hero-wordmark em {{
+        color: {hero_ink};
+        font-family: "Brush Script MT", "Segoe Script", cursive;
+        font-size: 0.78em;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        transform: rotate(-8deg) translateY(0.06em);
+    }}
+
     .hero-panel h1 {{
-        color: {text};
-        font-size: clamp(34px, 5.2vw, 58px);
-        font-weight: 800;
-        letter-spacing: -2px;
+        color: {hero_ink};
+        font-size: clamp(22px, 2.8vw, 36px);
+        font-weight: 600;
+        letter-spacing: -1.5px;
         line-height: 1.08;
         margin: 0 auto 18px;
-        animation: hero-text-reveal 1100ms 180ms cubic-bezier(.2,.7,.2,1) both;
+        text-transform: uppercase;
+        animation: hero-fade-up 850ms 220ms both;
     }}
 
     .hero-panel h1 span {{
         color: {hero_highlight};
-        text-shadow: 0 0 34px #8b5cf655;
+        text-shadow: none;
     }}
 
     .hero-subheading {{
-        color: {text};
+        color: {hero_ink};
         font-size: clamp(17px, 2.2vw, 21px);
         font-weight: 650;
         margin: 0 auto 11px;
@@ -200,7 +232,7 @@ def load_css(dark_mode=False):
     }}
 
     .hero-panel p {{
-        color: {muted};
+        color: {hero_ink};
         font-size: 16px;
         line-height: 1.65;
         margin: 0 auto;
@@ -213,16 +245,17 @@ def load_css(dark_mode=False):
         font-size: 12px;
         font-weight: 700;
         letter-spacing: 0.5px;
-        margin-top: 4px;
+        margin-top: 12px;
         text-align: center;
         animation: hero-fade-up 700ms 580ms both;
     }}
 
     .hero-credit {{
-        color: {muted};
+        color: {hero_ink};
+        opacity: 0.62;
         font-size: 11px;
         letter-spacing: 0.4px;
-        margin-top: -12px;
+        margin-top: 4px;
         text-align: center;
         animation: hero-fade-up 700ms 680ms both;
     }}
@@ -250,13 +283,13 @@ def load_css(dark_mode=False):
     }}
 
     .st-key-explore_retrix button {{
-        background: linear-gradient(110deg, #7c3aed, #6366f1);
+        background: {hero_ink};
         border: 1px solid transparent;
-        color: #fff;
+        color: {hero_background};
         font-size: 14px;
         font-weight: 750;
         min-height: 46px;
-        box-shadow: 0 7px 24px #7c3aed40;
+        box-shadow: 0 7px 24px #0d0d0d2e;
         transition:
             transform 180ms ease,
             box-shadow 180ms ease,
@@ -265,15 +298,15 @@ def load_css(dark_mode=False):
     }}
 
     .st-key-explore_retrix button:hover {{
-        background: linear-gradient(110deg, #6d28d9, #4f46e5);
-        box-shadow: 0 10px 32px #7c3aed70;
+        background: {hero_highlight};
+        box-shadow: 0 10px 32px #0d0d0d45;
         transform: translateY(-2px);
     }}
 
     .st-key-hero_upload_documents button {{
-        background: #ffffff0a;
-        border: 1px solid #a78bfa70;
-        color: {text};
+        background: transparent;
+        border: 1px solid {hero_ink}80;
+        color: {hero_ink};
         font-weight: 700;
         min-height: 46px;
         transition:
@@ -284,14 +317,14 @@ def load_css(dark_mode=False):
     }}
 
     .st-key-hero_upload_documents button:hover {{
-        background: #8b5cf61a;
-        border-color: #a78bfa;
-        box-shadow: 0 8px 26px #8b5cf626;
+        background: {hero_ink}12;
+        border-color: {hero_ink};
+        box-shadow: 0 8px 26px {hero_ink}20;
         transform: translateY(-2px);
     }}
 
     .section-kicker {{
-        color: #8851d8;
+        color: {accent};
         font-size: 10px;
         font-weight: 800;
         letter-spacing: 1.6px;
@@ -307,7 +340,7 @@ def load_css(dark_mode=False):
     }}
 
     .feature-icon {{
-        color: #8851d8;
+        color: {accent};
         font-size: 22px;
         font-weight: 700;
         margin-bottom: 6px;
@@ -334,14 +367,16 @@ def load_css(dark_mode=False):
     }}
 
     [data-testid="stBaseButton-primary"] {{
-        background: #8550d4;
-        border-color: #8550d4;
+        background: #0d0d0d;
+        border-color: #0d0d0d;
+        color: #f6d400;
         font-weight: 700;
     }}
 
     [data-testid="stBaseButton-primary"]:hover {{
-        background: #713cc0;
-        border-color: #713cc0;
+        background: #29260f;
+        border-color: #29260f;
+        color: #f6d400;
     }}
 
     @keyframes hero-rise {{
@@ -367,9 +402,9 @@ def load_css(dark_mode=False):
         }}
     }}
 
-    @keyframes hero-glow {{
-        from {{ transform: translate3d(-2%, -1%, 0) scale(.96); }}
-        to {{ transform: translate3d(2%, 1%, 0) scale(1.04); }}
+    @keyframes ink-drift {{
+        from {{ transform: rotate(-4deg) scale(.98); }}
+        to {{ transform: rotate(4deg) scale(1.05); }}
     }}
 
     [data-testid="stSelectbox"] [data-baseweb="select"] > div {{
@@ -382,7 +417,7 @@ def load_css(dark_mode=False):
     }}
 
     .ask-heading {{
-        color: #4283ac;
+        color: {accent};
         margin-bottom: 8px;
     }}
 
@@ -396,8 +431,8 @@ def load_css(dark_mode=False):
     }}
 
     [data-testid="stTextInput"] input:focus {{
-        border-color: #8851d8;
-        box-shadow: 0 0 0 1px #8851d8;
+        border-color: {accent};
+        box-shadow: 0 0 0 1px {accent};
     }}
 
     [data-testid="stFileUploader"] {{
@@ -410,6 +445,17 @@ def load_css(dark_mode=False):
     [data-testid="stDataFrame"] {{
         border: 1px solid {border};
         border-radius: 12px;
+    }}
+
+    @media (prefers-reduced-motion: reduce) {{
+        *,
+        *::before,
+        *::after {{
+            scroll-behavior: auto !important;
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }}
     }}
 
     [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"],
@@ -435,9 +481,9 @@ def load_css(dark_mode=False):
     }}
 
     [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {{
-        background: {"#242b36" if dark_mode else "#e9edf5"};
-        border-color: transparent;
-        color: {text};
+        background: #0d0d0d;
+        border-color: #0d0d0d;
+        color: #f6d400;
         font-weight: 700;
         box-shadow: none;
     }}
@@ -469,6 +515,10 @@ def load_css(dark_mode=False):
         .hero-panel h1 {{
             font-size: clamp(30px, 8vw, 40px);
             letter-spacing: -1.2px;
+        }}
+
+        .hero-wordmark {{
+            font-size: clamp(44px, 14vw, 84px);
         }}
 
         .hero-tagline {{
