@@ -207,6 +207,34 @@ def render_document_delete_panel(documents, key_prefix):
         )
 
 
+def render_selected_documents_delete_action(selection_key):
+    """Render a confirmed delete action for the currently selected documents."""
+    confirmation_key = "documents_confirm_selected_delete"
+    selected_names = st.session_state.get(selection_key, [])
+    st.caption(
+        "Selected files are used for document chat. You can permanently "
+        "delete this selection from the workspace here."
+    )
+    confirm_col, button_col = st.columns([3, 1])
+    with confirm_col:
+        st.checkbox(
+            "I understand this permanently deletes the selected files.",
+            key=confirmation_key,
+        )
+    with button_col:
+        st.button(
+            "Delete selected files",
+            key="documents_delete_selected_files",
+            disabled=(
+                not selected_names
+                or not st.session_state.get(confirmation_key, False)
+            ),
+            on_click=delete_selected_documents,
+            args=(selection_key, confirmation_key),
+            width="stretch",
+        )
+
+
 def render_document_delete_messages():
     """Show and clear delete operation outcomes."""
     if "document_delete_error" in st.session_state:
@@ -753,7 +781,6 @@ def main():
         render_upload_panel()
         documents = get_uploaded_documents()
         render_document_delete_messages()
-        render_document_delete_panel(documents, "documents")
         st.markdown("### Select documents")
         selected_names = st.multiselect(
             "Documents available to RETRIX",
@@ -767,6 +794,10 @@ def main():
             st.success(f"{len(selected_names)} document(s) selected for RETRIX.")
         elif documents:
             st.info("Select at least one document to use it for questions.")
+        if documents:
+            render_selected_documents_delete_action(
+                "selected_document_names"
+            )
         render_document_table(documents)
         render_document_chat(documents, show_document_selector=False)
     elif page == "Benchmark":
