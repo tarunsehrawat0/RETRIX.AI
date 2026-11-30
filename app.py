@@ -23,11 +23,13 @@ st.set_page_config(
 )
 
 if "dark_mode" not in st.session_state:
-    st.session_state.dark_mode = False
+    st.session_state.dark_mode = True
 if "page" not in st.session_state:
     st.session_state.page = "Dashboard"
 if "show_uploader" not in st.session_state:
     st.session_state.show_uploader = False
+if "workspace_open" not in st.session_state:
+    st.session_state.workspace_open = False
 if "rag_mode" not in st.session_state:
     st.session_state.rag_mode = "Auto RAG"
 if "total_tokens" not in st.session_state:
@@ -69,9 +71,14 @@ def sync_page_from_navigation():
     st.session_state.page = st.session_state.navigation
 
 
+def navigate_to_page(page):
+    """Set the destination used by the shared dashboard navigation."""
+    st.session_state.page = page
+
+
 def render_header():
     """Render the centered brand with menu and theme controls."""
-    menu_col, brand_col, theme_col = st.columns([1, 5, 1])
+    menu_col, brand_col, documents_col, theme_col = st.columns([1, 5, 1.4, 1.2])
     with menu_col:
         with st.popover("☰", help="Open dashboard navigation"):
             st.radio(
@@ -86,6 +93,10 @@ def render_header():
             '<div class="top-brand">RETRIX<span>.AI</span></div>',
             unsafe_allow_html=True,
         )
+    with documents_col:
+        if st.button("Documents", key="header_documents", use_container_width=True):
+            st.session_state.page = "Documents"
+            st.rerun()
     with theme_col:
         st.toggle("Dark mode", key="dark_mode")
 
@@ -222,9 +233,51 @@ def render_document_table(documents):
 
 
 def render_dashboard(documents):
+    with st.container(key="hero_landing"):
+        st.markdown(
+            '<section class="hero-panel">'
+            '<div class="hero-eyebrow">AI-POWERED RAG PLATFORM</div>'
+            '<h1>Your Documents, Your Knowledge,<br>'
+            '<span>Powered by AI.</span></h1>'
+            '<div class="hero-subheading">Upload documents. Ask questions. '
+            'Get intelligent answers.</div>'
+            '<p>An intelligent RAG platform with automated pipeline selection, '
+            'performance benchmarking, document intelligence and cost analytics.</p>'
+            '</section>',
+            unsafe_allow_html=True,
+        )
+        cta_primary, cta_secondary = st.columns(2, gap="small")
+        with cta_primary:
+            if st.button(
+                "Explore RETRIX.AI  →",
+                key="explore_retrix",
+                type="primary",
+                use_container_width=True,
+            ):
+                st.session_state.workspace_open = True
+                st.rerun()
+        with cta_secondary:
+            if st.button(
+                "Upload Documents",
+                key="hero_upload_documents",
+                use_container_width=True,
+            ):
+                st.session_state.workspace_open = True
+                st.session_state.show_uploader = True
+                st.rerun()
+        st.markdown(
+            '<div class="hero-tagline">Smarter Retrieval. Better Answers. '
+            'Transparent AI Costs.</div>'
+            '<div class="hero-credit">Built by Tarun Sehrawat</div>',
+            unsafe_allow_html=True,
+        )
+
+    if not st.session_state.workspace_open:
+        return
+
     st.markdown(
-        '<div class="section-kicker">01 / WORKSPACE</div>'
-        '<div class="section-heading">Dashboard</div>',
+        '<div id="workspace" class="section-kicker">YOUR WORKSPACE</div>'
+        '<div class="section-heading">Get started</div>',
         unsafe_allow_html=True,
     )
     left, right = st.columns(2, gap="medium")
@@ -237,9 +290,10 @@ def render_dashboard(documents):
             "upload_card",
         )
         if upload_clicked:
-            st.session_state.show_uploader = not st.session_state.show_uploader
+            st.session_state.show_uploader = True
     with right:
         with st.container(border=True):
+            st.markdown('<div id="auto-rag"></div>', unsafe_allow_html=True)
             st.markdown(
                 '<div class="feature-icon">⌘</div>'
                 '<div class="feature-title">Auto RAG</div>'
@@ -252,36 +306,60 @@ def render_dashboard(documents):
                 key="rag_mode",
                 label_visibility="collapsed",
             )
+            st.markdown(
+                '<a class="section-link" href="#ask-documents">'
+                'Ask with this pipeline <span aria-hidden="true">→</span></a>',
+                unsafe_allow_html=True,
+            )
     left, right = st.columns(2, gap="medium")
     with left:
         benchmark_clicked = render_feature_card(
             "↗",
             "Benchmark",
-            "Compare retrieval approaches",
+            "Compare retrieval speed across pipelines",
             "Open benchmark",
             "benchmark_card",
         )
-        if benchmark_clicked:
-            st.session_state.page = "Benchmark"
-            st.rerun()
     with right:
-        analytics_clicked = render_feature_card(
-            "◉",
-            "Cost analytics",
-            "Tokens and estimated cost",
-            "View analytics",
-            "analytics_card",
-        )
-        if analytics_clicked:
-            st.session_state.page = "Cost analytics"
-            st.rerun()
+        usage = st.session_state.last_usage
+        with st.container(border=True):
+            st.markdown(
+                '<div id="cost-analytics"></div>'
+                '<div class="feature-icon">◉</div>'
+                '<div class="feature-title">Cost analytics</div>'
+                '<div class="feature-description">Usage from completed '
+                'answers in this session.</div>',
+                unsafe_allow_html=True,
+            )
+            metric_left, metric_right = st.columns(2)
+            metric_left.metric(
+                "Session tokens",
+                st.session_state.total_tokens,
+            )
+            metric_right.metric(
+                "Last answer",
+                usage["total_tokens"] if usage else "—",
+            )
+            analytics_clicked = st.button(
+                "Open cost analytics",
+                key="analytics_card",
+                use_container_width=True,
+            )
+
+    if benchmark_clicked:
+        navigate_to_page("Benchmark")
+        st.rerun()
+    if analytics_clicked:
+        navigate_to_page("Cost analytics")
+        st.rerun()
 
     if st.session_state.show_uploader:
         with st.container(border=True):
             render_upload_panel()
 
     st.markdown(
-        '<div class="section-kicker ask-kicker">02 / DOCUMENT CHAT</div>'
+        '<div id="ask-documents" class="section-kicker ask-kicker">'
+        '02 / DOCUMENT CHAT</div>'
         '<div class="section-heading ask-heading">Ask your documents</div>',
         unsafe_allow_html=True,
     )
@@ -343,6 +421,9 @@ def render_dashboard(documents):
 
 
 def render_benchmark():
+    if st.button("← Dashboard", key="benchmark_dashboard"):
+        navigate_to_page("Dashboard")
+        st.rerun()
     st.markdown("## Benchmark")
     st.caption(
         "Compare retrieval speed for the same question. Relevance scoring "
@@ -397,9 +478,16 @@ def render_benchmark():
                 )
             except (ValueError, FileNotFoundError) as error:
                 st.error(str(error))
+    if st.button("Ask with Auto RAG", key="benchmark_use_hybrid"):
+        st.session_state.rag_mode = "Auto RAG"
+        navigate_to_page("Dashboard")
+        st.rerun()
 
 
 def render_cost_analytics():
+    if st.button("← Dashboard", key="analytics_dashboard"):
+        navigate_to_page("Dashboard")
+        st.rerun()
     st.markdown("## Cost analytics")
     st.caption("Usage is collected from completed RETRIX answers in this session.")
     col1, col2 = st.columns(2)
@@ -409,6 +497,10 @@ def render_cost_analytics():
         "Last answer tokens",
         usage["total_tokens"] if usage else "—",
     )
+    if usage:
+        col3, col4 = st.columns(2)
+        col3.metric("Prompt tokens", usage["prompt_tokens"])
+        col4.metric("Completion tokens", usage["completion_tokens"])
     st.info(
         "Estimated cost is not shown because pricing varies by model and is not "
         "configured in this workspace."
@@ -424,6 +516,9 @@ def main():
     if page == "Dashboard":
         render_dashboard(documents)
     elif page == "Documents":
+        if st.button("← Dashboard", key="documents_dashboard"):
+            navigate_to_page("Dashboard")
+            st.rerun()
         st.markdown("## Documents")
         st.caption("Your files are stored in the local workspace.")
         render_upload_panel()
