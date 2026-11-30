@@ -13,7 +13,14 @@ from frontend.styles import load_css
 ROOT_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = ROOT_DIR / "data" / "uploads"
 SUPPORTED_TYPES = ["pdf", "docx", "txt", "csv"]
-PAGES = ["Dashboard", "Benchmark", "Cost analytics", "Documents"]
+NAVIGATION_ROUTES = {
+    "⌂  Dashboard": "Dashboard",
+    "▤  Documents": "Documents",
+    "⌘  Auto RAG": "Auto RAG",
+    "↗  Benchmark": "Benchmark",
+    "✎  Ask Your Documents": "Ask Your Documents",
+    "◉  Cost Analytics": "Cost analytics",
+}
 OPENAI_TEXT_PRICING_PER_MILLION = {
     "gpt-4o-mini": {
         "input": 0.15,
@@ -31,7 +38,7 @@ st.set_page_config(
     page_title="RETRIX AI",
     page_icon="R",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 if "dark_mode" not in st.session_state:
@@ -78,11 +85,6 @@ def get_uploaded_documents():
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
-
-
-def sync_page_from_navigation():
-    """Keep the rendered page in sync with the navigation radio."""
-    st.session_state.page = st.session_state.navigation
 
 
 def navigate_to_page(page):
@@ -151,28 +153,35 @@ def record_answer_usage(response, estimated_tokens_saved=0):
     }
 
 
-def render_header():
-    """Render the centered brand with menu and theme controls."""
-    menu_col, brand_col, documents_col, theme_col = st.columns([1, 5, 1.4, 1.2])
-    with menu_col:
-        with st.popover("☰", help="Open dashboard navigation"):
-            st.radio(
-                "Navigate",
-                PAGES,
-                label_visibility="collapsed",
-                key="navigation",
-                on_change=sync_page_from_navigation,
-            )
-    with brand_col:
+def render_sidebar():
+    """Render the branded, always-visible workspace navigation."""
+    with st.sidebar:
         st.markdown(
-            '<div class="top-brand">RETRIX<span>.AI</span></div>',
+            '<div class="sidebar-brand">'
+            '<div class="sidebar-logo">R</div>'
+            '<div><div class="sidebar-title">RETRIX.AI</div>'
+            '<div class="sidebar-subtitle">AI Workspace</div></div>'
+            '</div>',
             unsafe_allow_html=True,
         )
-    with documents_col:
-        if st.button("Documents", key="header_documents", use_container_width=True):
-            st.session_state.page = "Documents"
-            st.rerun()
-    with theme_col:
+        st.markdown(
+            '<div class="sidebar-section-label">WORKSPACE</div>',
+            unsafe_allow_html=True,
+        )
+        for label, route in NAVIGATION_ROUTES.items():
+            if st.button(
+                label,
+                key=f"sidebar_{route.lower().replace(' ', '_')}",
+                type=(
+                    "primary"
+                    if route == st.session_state.page
+                    else "secondary"
+                ),
+                use_container_width=True,
+            ):
+                navigate_to_page(route)
+                st.rerun()
+        st.divider()
         st.toggle("Dark mode", key="dark_mode")
 
 
@@ -650,6 +659,28 @@ def render_dashboard(documents):
     render_document_chat(documents)
 
 
+def render_auto_rag_page(documents):
+    st.markdown("## Auto RAG")
+    st.caption(
+        "Choose how RETRIX retrieves context, then ask a question about "
+        "your selected documents."
+    )
+    st.selectbox(
+        "Retrieval strategy",
+        ["Auto RAG", "Semantic search", "Keyword search"],
+        key="rag_mode",
+    )
+    render_document_chat(documents)
+
+
+def render_ask_documents_page(documents):
+    st.markdown("## Ask Your Documents")
+    st.caption(
+        "Ask a question and get an answer grounded in the documents you select."
+    )
+    render_document_chat(documents)
+
+
 def render_benchmark():
     if st.button("← Dashboard", key="benchmark_dashboard"):
         navigate_to_page("Dashboard")
@@ -948,16 +979,12 @@ def render_cost_analytics():
 
 def main():
     documents = get_uploaded_documents()
-    st.session_state["navigation"] = st.session_state.page
-    render_header()
+    render_sidebar()
 
     page = st.session_state.page
     if page == "Dashboard":
         render_dashboard(documents)
     elif page == "Documents":
-        if st.button("← Dashboard", key="documents_dashboard"):
-            navigate_to_page("Dashboard")
-            st.rerun()
         st.markdown("## Documents")
         st.caption("Upload and save files, then select which documents to use.")
         render_upload_panel()
@@ -982,6 +1009,10 @@ def main():
             )
         render_document_table(documents)
         render_document_chat(documents, show_document_selector=False)
+    elif page == "Auto RAG":
+        render_auto_rag_page(documents)
+    elif page == "Ask Your Documents":
+        render_ask_documents_page(documents)
     elif page == "Benchmark":
         render_benchmark()
     else:

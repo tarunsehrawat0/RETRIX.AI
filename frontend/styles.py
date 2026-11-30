@@ -49,8 +49,19 @@ def load_css(dark_mode=False):
         padding-bottom: 4rem;
     }}
 
-    [data-testid="stSidebar"] {{
-        display: none;
+    section[data-testid="stSidebar"][data-collapsed="false"] {{
+        display: block !important;
+        min-width: 260px;
+        background: {surface};
+        border-right: 1px solid {border};
+    }}
+
+    [data-testid="stSidebar"] > div:first-child {{
+        background: {surface};
+    }}
+
+    [data-testid="stSidebarContent"] {{
+        padding-top: 1.2rem;
     }}
 
     [data-testid="stVerticalBlockBorderWrapper"] {{
@@ -64,13 +75,46 @@ def load_css(dark_mode=False):
         padding: 18px 20px;
     }}
 
-    .top-brand {{
+    .sidebar-brand {{
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 8px 24px;
+    }}
+
+    .sidebar-logo {{
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        border-radius: 12px;
+        background: linear-gradient(140deg, #7457ed, #3985df);
+        color: #fff;
+        font-size: 23px;
+        font-weight: 800;
+        box-shadow: 0 6px 18px #3b5fca40;
+    }}
+
+    .sidebar-title {{
         color: {text};
-        font-size: 25px;
-        font-weight: 850;
-        letter-spacing: 1.4px;
-        text-align: center;
-        padding-top: 3px;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 0.3px;
+    }}
+
+    .sidebar-subtitle {{
+        color: {muted};
+        font-size: 12px;
+        margin-top: 2px;
+    }}
+
+    .sidebar-section-label {{
+        color: {muted};
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 1.25px;
+        margin: 0 0 8px 11px;
     }}
 
     .top-brand span {{
@@ -368,8 +412,34 @@ def load_css(dark_mode=False):
         border-radius: 12px;
     }}
 
-    [data-testid="stPopover"] button {{
-        border-radius: 9px;
+    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"],
+    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {{
+        width: 100%;
+        justify-content: flex-start;
+        min-height: 40px;
+        padding-left: 12px;
+        text-align: left;
+        font-size: 14px;
+    }}
+
+    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {{
+        background: transparent;
+        border-color: transparent;
+        color: {text};
+        font-weight: 500;
+    }}
+
+    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover {{
+        background: {accent_soft};
+        border-color: transparent;
+    }}
+
+    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {{
+        background: {"#242b36" if dark_mode else "#e9edf5"};
+        border-color: transparent;
+        color: {text};
+        font-weight: 700;
+        box-shadow: none;
     }}
 
     footer {{
