@@ -4,13 +4,13 @@
 def load_css(dark_mode=False):
     """Return dashboard styles for the selected color theme."""
     if dark_mode:
-        background = "#0c2529"
-        surface = "#12363a"
-        text = "#eef2ec"
-        muted = "#a2b3ad"
-        border = "#2b4a4b"
-        accent_soft = "#193d40"
-        accent = "#cdc8f6"
+        background = "#000000"
+        surface = "#111111"
+        text = "#f5f5f5"
+        muted = "#b3b3b3"
+        border = "#333333"
+        accent_soft = "#1a1a1a"
+        accent = "#d8ccff"
     else:
         background = "#f5f4ee"
         surface = "#ffffff"
@@ -20,17 +20,22 @@ def load_css(dark_mode=False):
         accent_soft = "#f0efe8"
         accent = "#8c7b33"
 
-    sidebar_background = "#10383c"
-    sidebar_border = "#285057"
+    sidebar_background = "#080808" if dark_mode else "#10383c"
+    sidebar_border = "#292929" if dark_mode else "#285057"
     sidebar_text = "#eef2ec"
-    sidebar_muted = "#a2b8b2"
-    sidebar_active = "#0c2f35"
+    sidebar_muted = "#aaaaaa" if dark_mode else "#a2b8b2"
+    sidebar_active = "#1a1a1a" if dark_mode else "#0c2f35"
 
-    hero_background = "#f5f4ee"
-    hero_ink = "#10292d"
-    hero_muted = "#66726f"
-    hero_accent = "#8c7b33"
-    hero_lilac = "#cdc8f6"
+    hero_background = background if dark_mode else "#f5f4ee"
+    hero_ink = text if dark_mode else "#10292d"
+    hero_muted = muted if dark_mode else "#66726f"
+    hero_accent = accent if dark_mode else "#8c7b33"
+    hero_lilac = "#65589b" if dark_mode else "#cdc8f6"
+    preview_topbar = "#171717" if dark_mode else "#fbfbf8"
+    preview_border = border if dark_mode else "#e2e0d6"
+    preview_text = text if dark_mode else "#10292d"
+    preview_muted = muted if dark_mode else "#66726f"
+    preview_surface = surface if dark_mode else "#fbfbf8"
 
     return f"""
     <style>
@@ -320,9 +325,9 @@ def load_css(dark_mode=False):
         max-width: 850px;
         margin: 34px auto 0;
         overflow: hidden;
-        border: 1px solid #e2e0d6;
+        border: 1px solid {preview_border};
         border-radius: 18px;
-        background: #ffffff;
+        background: {surface};
         box-shadow: 0 24px 70px #10292d16, 0 3px 12px #10292d0a;
         animation: hero-fade-up 850ms 400ms both;
         text-align: left;
@@ -334,8 +339,8 @@ def load_css(dark_mode=False):
         gap: 10px;
         min-height: 54px;
         padding: 0 22px;
-        border-bottom: 1px solid #e2e0d6;
-        background: #fbfbf8;
+        border-bottom: 1px solid {preview_border};
+        background: {preview_topbar};
     }}
 
     .preview-brand-mark {{
@@ -351,7 +356,7 @@ def load_css(dark_mode=False):
     }}
 
     .preview-brand-name {{
-        color: #10292d;
+        color: {preview_text};
         font-size: 12px;
         font-weight: 750;
         letter-spacing: 0.1px;
@@ -362,7 +367,7 @@ def load_css(dark_mode=False):
         align-items: center;
         gap: 7px;
         margin-left: auto;
-        color: #66726f;
+        color: {preview_muted};
         font-size: 9px;
         font-weight: 800;
         letter-spacing: 1.2px;
@@ -389,14 +394,14 @@ def load_css(dark_mode=False):
     }}
 
     .preview-overline {{
-        color: #8c7b33;
+        color: {hero_accent};
         font-size: 9px;
         font-weight: 800;
         letter-spacing: 1.35px;
     }}
 
     .preview-heading {{
-        color: #10292d;
+        color: {preview_text};
         font-family: Georgia, "Times New Roman", serif;
         font-size: 22px;
         letter-spacing: -0.45px;
@@ -405,9 +410,9 @@ def load_css(dark_mode=False):
 
     .preview-ready {{
         padding: 7px 10px;
-        border: 1px solid #e2e0d6;
+        border: 1px solid {preview_border};
         border-radius: 999px;
-        color: #66726f;
+        color: {preview_muted};
         font-size: 9px;
         font-weight: 750;
         letter-spacing: 0.7px;
@@ -427,19 +432,19 @@ def load_css(dark_mode=False):
         justify-content: space-between;
         gap: 12px;
         padding: 15px 17px;
-        border: 1px solid #e8e7df;
+        border: 1px solid {preview_border};
         border-radius: 12px;
-        background: #fbfbf8;
+        background: {preview_surface};
     }}
 
     .preview-metric span {{
-        color: #66726f;
+        color: {preview_muted};
         font-size: 12px;
         font-weight: 550;
     }}
 
     .preview-metric strong {{
-        color: #10292d;
+        color: {preview_text};
         font-family: Georgia, "Times New Roman", serif;
         font-size: 27px;
         font-weight: 500;

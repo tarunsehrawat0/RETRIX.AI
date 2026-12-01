@@ -8,6 +8,8 @@ from pathlib import Path
 
 from openai import NotFoundError, OpenAI
 from dotenv import load_dotenv
+import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
 
 _FILE_CITATION = re.compile(
@@ -27,11 +29,16 @@ class OpenAIAnswerGenerator:
         project_env = Path(__file__).resolve().parents[1] / ".env"
         load_dotenv(dotenv_path=project_env, override=True)
         self.api_key = os.getenv("OPENAI_API_KEY")
+        if not self.api_key:
+            try:
+                self.api_key = st.secrets.get("OPENAI_API_KEY")
+            except StreamlitSecretNotFoundError:
+                self.api_key = None
 
         if not self.api_key:
             raise ValueError(
                 "OPENAI_API_KEY is missing. "
-                "Add it to your .env file."
+                "Add it to your .env file or Streamlit Community Cloud secrets."
             )
 
         self.model = model or os.getenv(

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" role="img" aria-labelledby="title description">
+  <title id="title">Illustrative F1 at 5 retrieval benchmark by pipeline</title>
+  <desc id="description">A sample benchmark chart showing F1 at 5 equals 1.00 for semantic, keyword, and hybrid search. Values are illustrative only.</desc>
+  <rect width="900" height="500" rx="24" fill="#f5f4ee"/>
+  <text x="64" y="64" fill="#10292d" font-family="Arial, sans-serif" font-size="27" font-weight="700">Retrieval F1@5 by pipeline</text>
+  <text x="64" y="96" fill="#66726f" font-family="Arial, sans-serif" font-size="16">Illustrative sample values · range 0 to 1</text>
+  <g stroke="#d8d8d0" stroke-width="1">
+    <line x1="290" y1="140" x2="290" y2="395"/>
+    <line x1="410" y1="140" x2="410" y2="395"/>
+    <line x1="530" y1="140" x2="530" y2="395"/>
+    <line x1="650" y1="140" x2="650" y2="395"/>
+    <line x1="770" y1="140" x2="770" y2="395"/>
+  </g>
+  <g fill="#66726f" font-family="Arial, sans-serif" font-size="14" text-anchor="middle">
+    <text x="290" y="423">0.00</text>
+    <text x="410" y="423">0.25</text>
+    <text x="530" y="423">0.50</text>
+    <text x="650" y="423">0.75</text>
+    <text x="770" y="423">1.00</text>
+  </g>
+  <g fill="#10292d" font-family="Arial, sans-serif" font-size="17">
+    <text x="64" y="193">Semantic search</text>
+    <text x="64" y="278">Keyword search</text>
+    <text x="64" y="363">Hybrid search</text>
+  </g>
+  <g>
+    <rect x="290" y="163" width="480" height="42" rx="9" fill="#1e7772"/>
+    <rect x="290" y="248" width="480" height="42" rx="9" fill="#8c7b33"/>
+    <rect x="290" y="333" width="480" height="42" rx="9" fill="#7565b4"/>
+  </g>
+  <g fill="#fff" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="end">
+    <text x="750" y="191">1.00</text>
+    <text x="750" y="276">1.00</text>
+    <text x="750" y="361">1.00</text>
+  </g>
+  <text x="64" y="470" fill="#66726f" font-family="Arial, sans-serif" font-size="14">Toy example: one relevant result per pipeline. Not a general performance claim.</text>
+</svg>
