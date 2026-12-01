@@ -1,7 +1,6 @@
 """RETRIX-AI document intelligence dashboard."""
 
 from datetime import datetime
-from html import escape
 from pathlib import Path
 from time import perf_counter
 
@@ -527,22 +526,6 @@ def render_dashboard(documents):
         if documents
         else "UPLOAD TO BEGIN"
     )
-    preview_rows = "".join(
-        '<div class="preview-file-row">'
-        f'<span><span class="preview-file-type">'
-        f'{escape(path.suffix.upper().lstrip("."))}</span>'
-        f'{escape(path.name)}</span>'
-        '<span class="preview-file-status">Available</span>'
-        '</div>'
-        for path in documents[:3]
-    )
-    if not preview_rows:
-        preview_rows = (
-            '<div class="preview-empty">'
-            'Upload a document to start building your knowledge base.'
-            '</div>'
-        )
-
     with st.container(key="hero_landing"):
         st.markdown(
             '<section class="hero-panel">'
@@ -594,9 +577,6 @@ def render_dashboard(documents):
             '<div class="preview-metric"><span>Selected for questions</span>'
             f'<strong>{selected_count}</strong></div>'
             '</div>'
-            '<div class="preview-list-heading">'
-            '<span>RECENT DOCUMENTS</span><span>STATUS</span></div>'
-            f'{preview_rows}'
             '</div>'
             '</section>',
             unsafe_allow_html=True,
@@ -631,6 +611,8 @@ def render_ask_documents_page(documents):
 
 
 def render_benchmark():
+    from evaluation.metrics import evaluate_retrieval
+
     st.markdown("## Benchmark")
     st.caption(
         "Compare retrieval pipelines and the answers their results produce."
@@ -655,6 +637,16 @@ def render_benchmark():
         path for path in documents if path.name in selected_names
     ]
 
+    relevant_names = st.multiselect(
+        "Ground-truth relevant documents",
+        options=selected_names,
+        key="benchmark_relevant_document_names",
+        placeholder="Select documents that contain the answer",
+        help=(
+            "These labels are used to calculate retrieval precision, recall, "
+            "MRR, and F1. No relevance scores are inferred automatically."
+        ),
+    )
     question = st.text_input(
         "Benchmark question",
         placeholder="Enter a question to compare retrieval methods",
@@ -669,6 +661,11 @@ def render_benchmark():
     ):
         if not question.strip():
             st.warning("Enter a benchmark question.")
+        elif not relevant_names:
+            st.warning(
+                "Select at least one ground-truth relevant document to "
+                "calculate real retrieval metrics."
+            )
         else:
             from backend.hybrid_search import HybridRetriever
 
@@ -697,21 +694,31 @@ def render_benchmark():
                         results = search()
                         elapsed_ms = (perf_counter() - started) * 1000
                         retrieval_results[name] = results
-                        if results:
-                            result_vectors = model.embed_documents(results)
-                            similarity = float(
-                                (result_vectors @ query_vector).mean()
+                        retrieved_names = list(
+                            dict.fromkeys(
+                                result.get("source")
+                                for result in results
+                                if result.get("source")
                             )
-                        else:
-                            similarity = 0.0
+                        )
+                        metrics = evaluate_retrieval(
+                            retrieved_names,
+                            relevant_names,
+                            k=5,
+                        )
                         measurements.append(
                             {
                                 "Pipeline": name,
                                 "Results": len(results),
                                 "Search time": f"{elapsed_ms:.2f} ms",
-                                "Mean cosine similarity": round(
-                                    similarity, 4
+                                "Precision@5": round(
+                                    metrics["precision_at_k"], 4
                                 ),
+                                "Recall@5": round(
+                                    metrics["recall_at_k"], 4
+                                ),
+                                "MRR": round(metrics["mrr"], 4),
+                                "F1@5": round(metrics["f1_at_k"], 4),
                             }
                         )
                 st.dataframe(
@@ -720,15 +727,16 @@ def render_benchmark():
                     use_container_width=True,
                 )
                 st.caption(
-                    "Cosine similarity is a relevance proxy, not accuracy. "
-                    "Ground-truth accuracy requires labeled relevant results."
+                    "Document-level retrieval scores are measured against "
+                    "the relevant-document labels you selected. They measure "
+                    "retrieval, not answer correctness."
                 )
-                st.subheader("Relevance proxy by pipeline")
+                st.subheader("Retrieval F1 by pipeline")
                 st.bar_chart(
                     measurements,
                     x="Pipeline",
-                    y="Mean cosine similarity",
-                    y_label="Mean cosine similarity",
+                    y="F1@5",
+                    y_label="F1@5",
                     height=280,
                 )
 

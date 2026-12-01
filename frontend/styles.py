@@ -58,6 +58,92 @@ def load_css(dark_mode=False):
         padding-bottom: 4rem;
     }}
 
+    [data-testid="stMain"] {{
+        color: {text};
+        color-scheme: {"dark" if dark_mode else "light"};
+    }}
+
+    [data-testid="stMain"] [data-testid="stWidgetLabel"],
+    [data-testid="stMain"] [data-testid="stWidgetLabel"] *,
+    [data-testid="stMain"] [data-testid="stFileUploader"] label,
+    [data-testid="stMain"] [data-testid="stCheckbox"] label {{
+        color: {text} !important;
+    }}
+
+    [data-testid="stMain"] [data-testid="stBaseButton-primary"],
+    [data-testid="stMain"] [data-testid="stBaseButton-primaryFormSubmit"] {{
+        background: #0f3238 !important;
+        border-color: #0f3238 !important;
+        color: #ffffff !important;
+    }}
+
+    [data-testid="stMain"] [data-testid="stBaseButton-primary"]:hover,
+    [data-testid="stMain"] [data-testid="stBaseButton-primaryFormSubmit"]:hover {{
+        background: #17464d !important;
+        border-color: #17464d !important;
+    }}
+
+    [data-testid="stMain"] [data-testid="stFileUploader"] [role="presentation"] {{
+        background: {surface} !important;
+        border: 1px dashed {border} !important;
+        color: {text} !important;
+    }}
+
+    [data-testid="stMain"] [data-testid="stFileUploader"] [role="presentation"] span {{
+        color: {muted} !important;
+    }}
+
+    [data-testid="stMain"] [data-testid="stFileUploader"] [role="presentation"] button {{
+        background: #0f3238 !important;
+        border-color: #0f3238 !important;
+        color: #ffffff !important;
+    }}
+
+    [data-testid="stMain"] [data-testid="stFileUploader"] [role="presentation"] button * {{
+        color: #ffffff !important;
+    }}
+
+    [data-testid="stMain"] [data-testid="stMultiSelect"] [role="group"],
+    [data-testid="stMain"] [data-testid="stSelectbox"] [role="group"] {{
+        background: {surface} !important;
+        border: 1px solid {border} !important;
+        border-radius: 9px;
+        color: {text} !important;
+    }}
+
+    [data-testid="stMain"] [data-testid="stMultiSelect"] [role="group"]:focus-within,
+    [data-testid="stMain"] [data-testid="stSelectbox"] [role="group"]:focus-within {{
+        border-color: #0f3238 !important;
+        box-shadow: 0 0 0 1px #0f3238;
+    }}
+
+    [data-testid="stMain"] [data-testid="stMultiSelect"] [role="combobox"],
+    [data-testid="stMain"] [data-testid="stSelectbox"] [role="combobox"] {{
+        color: {text} !important;
+        caret-color: {text};
+    }}
+
+    [data-testid="stMain"] [data-testid="stMultiSelect"] [data-tag] {{
+        background: #0f3238 !important;
+        color: #ffffff !important;
+        border-radius: 6px;
+    }}
+
+    [data-testid="stMain"] [data-testid="stMultiSelect"] [data-tag] *,
+    [data-testid="stMain"] [data-testid="stMultiSelect"] [data-tag] button {{
+        color: #ffffff !important;
+    }}
+
+    [role="listbox"] {{
+        background: {surface} !important;
+        color: {text} !important;
+        border: 1px solid {border} !important;
+    }}
+
+    [role="option"] {{
+        color: {text} !important;
+    }}
+
     section[data-testid="stSidebar"][data-collapsed="false"] {{
         display: block !important;
         min-width: 260px;
@@ -302,8 +388,7 @@ def load_css(dark_mode=False):
         margin-bottom: 21px;
     }}
 
-    .preview-overline,
-    .preview-list-heading {{
+    .preview-overline {{
         color: #8c7b33;
         font-size: 9px;
         font-weight: 800;
@@ -359,61 +444,6 @@ def load_css(dark_mode=False):
         font-size: 27px;
         font-weight: 500;
         line-height: 1;
-    }}
-
-    .preview-list-heading {{
-        display: flex;
-        justify-content: space-between;
-        padding-bottom: 10px;
-        border-bottom: 1px solid #e2e0d6;
-        color: #66726f;
-        font-size: 9px;
-    }}
-
-    .preview-file-row {{
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        min-height: 42px;
-        border-bottom: 1px solid #efeee8;
-        color: #263d3f;
-        font-size: 12px;
-    }}
-
-    .preview-file-row > span:first-child {{
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }}
-
-    .preview-file-type {{
-        display: inline-grid;
-        flex: 0 0 32px;
-        height: 23px;
-        place-items: center;
-        border-radius: 6px;
-        background: #cdc8f64a;
-        color: #4a467b;
-        font-size: 8px;
-        font-weight: 800;
-    }}
-
-    .preview-file-status {{
-        color: #2f7d57;
-        font-size: 10px;
-        font-weight: 650;
-        white-space: nowrap;
-    }}
-
-    .preview-empty {{
-        padding: 15px 0 2px;
-        color: #66726f;
-        font-size: 12px;
     }}
 
     #workspace,
@@ -597,6 +627,40 @@ def load_css(dark_mode=False):
     [data-testid="stDataFrame"] {{
         border: 1px solid {border};
         border-radius: 12px;
+    }}
+
+    [data-testid="stDataFrame"] [data-testid="stDataFrameResizable"] {{
+        border-color: {border} !important;
+    }}
+
+    [data-testid="stDataFrame"] .stDataFrameGlideDataEditor {{
+        color-scheme: {"dark" if dark_mode else "light"};
+        --gdg-accent-color: #0f3238 !important;
+        --gdg-accent-fg: #ffffff !important;
+        --gdg-accent-light: #0f32381a !important;
+        --gdg-text-dark: {text} !important;
+        --gdg-text-medium: {muted} !important;
+        --gdg-text-light: {muted} !important;
+        --gdg-text-bubble: {text} !important;
+        --gdg-bg-icon-header: {muted} !important;
+        --gdg-fg-icon-header: {text} !important;
+        --gdg-text-header: {muted} !important;
+        --gdg-text-group-header: {muted} !important;
+        --gdg-bg-group-header: {accent_soft} !important;
+        --gdg-bg-group-header-hovered: {border} !important;
+        --gdg-text-header-selected: {text} !important;
+        --gdg-bg-cell: {surface} !important;
+        --gdg-bg-cell-medium: {surface} !important;
+        --gdg-bg-header: {accent_soft} !important;
+        --gdg-bg-header-has-focus: {border} !important;
+        --gdg-bg-header-hovered: {border} !important;
+        --gdg-bg-bubble: {accent_soft} !important;
+        --gdg-bg-bubble-selected: {border} !important;
+        --gdg-border-color: {border} !important;
+        --gdg-horizontal-border-color: {border} !important;
+        --gdg-drilldown-border: {border} !important;
+        --gdg-link-color: #0f3238 !important;
+        --gdg-resize-indicator-color: #0f3238 !important;
     }}
 
     @media (prefers-reduced-motion: reduce) {{
